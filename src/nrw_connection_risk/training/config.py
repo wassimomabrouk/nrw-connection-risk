@@ -34,6 +34,8 @@ class TrainingConfig:
     b3: dict = field(default_factory=dict)           # B3's own GBM settings where tuning chose differently
     first_fit_day: date | None = None                # fit only on days from here (first day with all features)
     fit_window: dict = field(default_factory=dict)   # model -> days of history it is fit on (0 or absent: all)
+    calibration_by_model: dict = field(default_factory=dict)   # model -> calibration where validation chose
+    cutoff_mode_by_model: dict = field(default_factory=dict)   # model -> cutoff mode   differently from the default
     slack_buckets: tuple[int, ...] = (4, 6, 8, 10, 15, 20, 31)
     smoothing: float = 20.0
     primary_cutoff: int = 30
@@ -54,6 +56,11 @@ class TrainingConfig:
             raise ValueError("cutoff_mode must be 'separate' or 'feature'")
         if self.calibration not in ("none", "platt", "isotonic"):
             raise ValueError("calibration must be 'none', 'platt' or 'isotonic'")
+        for what, d, allowed in (("calibration_by_model", self.calibration_by_model, ("none", "platt", "isotonic")),
+                                 ("cutoff_mode_by_model", self.cutoff_mode_by_model, ("separate", "feature"))):
+            bad = {k: v for k, v in d.items() if k not in BASELINES + MODELS or v not in allowed}
+            if bad:
+                raise ValueError(f"{what} needs known models and one of {allowed}: {bad}")
         bad = {k: v for k, v in self.fit_window.items() if k not in BASELINES + MODELS or int(v) < 0}
         if bad:
             raise ValueError(f"fit_window needs known models and days >= 0: {bad}")
@@ -61,6 +68,19 @@ class TrainingConfig:
     def window(self, model: str) -> int:
         """Days of history `model` is fit on; 0 = every day from first_fit_day."""
         return int(self.fit_window.get(model, 0))
+
+    def calibration_of(self, model: str) -> str:
+        """Calibration of `model`: its own where validation chose one, else the default."""
+        return self.calibration_by_model.get(model, self.calibration)
+
+    def cutoff_mode_of(self, model: str) -> str:
+        return self.cutoff_mode_by_model.get(model, self.cutoff_mode)
+
+    def settings_line(self) -> str:
+        """Calibration and cutoff mode, with the models that differ from the default."""
+        own = lambda d: "".join(f", {m} {v}" for m, v in sorted(d.items()))   # noqa: E731
+        return (f"calibration {self.calibration}{own(self.calibration_by_model)}; "
+                f"cutoffs {self.cutoff_mode}{own(self.cutoff_mode_by_model)}")
 
     def as_dict(self) -> dict:
         d = {k: v for k, v in self.__dict__.items() if k != "splits"}
@@ -86,6 +106,8 @@ def load_training_config(path: Path) -> TrainingConfig:
         lr=dict(c["lr"]), gbm=dict(c["gbm"]), b3=dict(c.get("b3", {})),
         first_fit_day=date.fromisoformat(m["first_fit_day"]) if m.get("first_fit_day") else None,
         fit_window={k: int(v) for k, v in c.get("fit_window", {}).items()},
+        calibration_by_model=dict(c.get("calibration_by_model", {})),
+        cutoff_mode_by_model=dict(c.get("cutoff_mode_by_model", {})),
         slack_buckets=tuple(int(x) for x in c["history"]["slack_buckets"]),
         smoothing=float(c["history"]["smoothing"]),
         primary_cutoff=int(e["primary_cutoff"]), headline_baseline=e["headline_baseline"],

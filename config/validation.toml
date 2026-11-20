@@ -1,0 +1,20 @@
+# Validation (phase 10): the choices DESIGN.md leaves to the validation period, with the rule
+# written and committed before the period was evaluated (DESIGN.md section 4).
+# Run: python -m nrw_connection_risk.training.validation
+
+[output]
+name = "validation"
+report = "reports/validation.md"          # copy of the report kept in git
+
+[grid]                                    # step 1, for gbm, B3 and lr each: every combination
+calibration = ["none", "platt", "isotonic"]
+cutoff_mode = ["separate", "feature"]     # one model per cutoff, or one model with the cutoff as an input
+
+[rule]                                    # step 1: the rule of the tuning run (e08), against the current settings
+primary_cutoff = 30
+min_gain = 0.002                          # gain at 30 min >= max(0.2%, 2 x the change from refitting with another seed)
+noise_multiple = 2.0
+max_loss_other = 0.002                    # not worse at 60 and 10 min by more than max(0.2%, 2 x their seed noise)
+
+# step 2 (lr or gbm) uses [evaluation] selection_tie of config/training.toml: within 1%, the simpler (lr)
+# step 3 (decision threshold): where the selected model, and B3, are as precise as DB's rule (B2) at 30 min

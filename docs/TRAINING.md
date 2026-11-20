@@ -56,7 +56,15 @@ Tunes the model (gbm), its benchmark B3 and the logistic regression (lr), each o
 
 Result (run of 2026-11-11, DESIGN.md section 4): no candidate passed for any of the three models, so the settings in `config/training.toml` are the ones the run started from. For gbm every alternative was worse (-0.17% to -1.63% at 30 minutes; the 21-day window -0.23%, the 14-day window -0.85% with the current learner settings), B3 moved by at most 0.14%, and `C` has no measurable effect on lr. The 47 fits took about two and a half hours on a laptop; the run writes nothing before its end, so an interrupted run is simply started again.
 
-How models are fit, set in `config/training.toml`: `first_fit_day` (models only use days from then, here the first day with feeder data), `[fit_window]` (days of history per model, 0 = all) and `[b3]` (B3's own gradient-boosting settings, empty = the same as `[gbm]`). Evaluation, the fit command and the live bundle all follow them; the model card records the days each model was fit on.
+## Validation (phase 10)
+
+```
+python -m nrw_connection_risk.training.validation --bundle models/<deployed model_id>
+```
+
+Makes the choices DESIGN.md leaves to the validation period, with the rule pre-registered in DESIGN.md section 4 and `config/validation.toml`, in one run: (1) calibration (none, Platt, isotonic) and cutoff mode (one model per cutoff, or the cutoff as an input) for gbm, B3 and lr each on its own, against the current settings, by the tuning rule (seed-noise floor, interval from resampling whole days, no loss at the other cutoffs); (2) lr or gbm, the better log loss at 30 minutes, within 1% the simpler; (3) the decision threshold of the selected model and of B3, where each is as precise as DB's rule on the validation days at 30 minutes, applied unchanged on the test. Every model is fit on the training days only; the validation days are only predicted, and test days are never read. Refuses an incomplete training or validation period (`--allow-missing` overrides and is recorded). `--bundle` checks the deployed model against the run's own fit with the current settings (identical when it was fit on the same days and settings). Writes `runs/<timestamp>-validation/` (`report.md`, `decision.json`, the predictions of the current and chosen settings and of the baselines) and a copy of the report to `reports/validation.md`. The report lists the lines to set in `config/training.toml`.
+
+How models are fit, set in `config/training.toml`: `first_fit_day` (models only use days from then, here the first day with feeder data), `[fit_window]` (days of history per model, 0 = all), `[b3]` (B3's own gradient-boosting settings, empty = the same as `[gbm]`), and `[calibration_by_model]` / `[cutoff_mode_by_model]` (a model's own calibration and cutoff mode where validation chose differently from `[models]`; `--calibration` and `--cutoff-mode` on the command line apply to every model). Evaluation, the fit command and the live bundle all follow them; the model card records the days each model was fit on.
 
 ## Output: `runs/<timestamp>-<mode>/`
 

@@ -40,7 +40,7 @@ def write_report(path: Path, info: dict, table: pd.DataFrame, comp: pd.DataFrame
     out += [f"- Mode: **{info['mode']}**, {len(folds)} fold(s), evaluated on {len(eval_days)} day(s) "
             f"({eval_days[0]} to {eval_days[-1]}), {info['rows']:,} rows",
             f"- Model features: {', '.join(info['features']['groups'])} ({len(info['feature_columns'])} columns); "
-            f"calibration {cfg.calibration}; cutoffs {cfg.cutoff_mode}",
+            f"{cfg.settings_line()}",
             f"- Code {info['git_commit']}, features built at {info['feature_build_commit']}", ""]
     for w in info["warnings"]:
         out.append(f"> **Warning:** {w}")

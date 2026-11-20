@@ -233,7 +233,8 @@ def make_model(name: str, cfg: TrainingConfig, model_features: list[str]) -> Mod
     """The full model as evaluated: base learner, calibration and cutoff handling."""
     if name == "B2":
         return DBRule()
-    cols = inputs(name, model_features) + (["cutoff_min"] if cfg.cutoff_mode == "feature" else [])
+    calibration, cutoff_mode = cfg.calibration_of(name), cfg.cutoff_mode_of(name)
+    cols = inputs(name, model_features) + (["cutoff_min"] if cutoff_mode == "feature" else [])
 
     def base() -> Model:
         if name == "B1":
@@ -243,10 +244,10 @@ def make_model(name: str, cfg: TrainingConfig, model_features: list[str]) -> Mod
         return GBM(cols, seed=cfg.seed, **({**cfg.gbm, **cfg.b3} if name == "B3" else cfg.gbm))
 
     def calibrated() -> Model:
-        if cfg.calibration == "none" or name == "B1":      # B1 is a rate, calibrated by construction
+        if calibration == "none" or name == "B1":          # B1 is a rate, calibrated by construction
             return base()
-        return Calibrated(base, cfg.calibration, cfg.calibration_folds)
+        return Calibrated(base, calibration, cfg.calibration_folds)
 
-    if cfg.cutoff_mode == "separate" or name == "B1":
+    if cutoff_mode == "separate" or name == "B1":
         return PerCutoff(calibrated)
     return calibrated()

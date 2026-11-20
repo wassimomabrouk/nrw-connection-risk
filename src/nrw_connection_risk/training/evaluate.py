@@ -196,6 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     over = {k: v for k, v in {"min_train_days": args.min_train_days, "fold_days": args.fold_days, "calibration": args.calibration,
                               "cutoff_mode": args.cutoff_mode,
                               "run": tuple(args.models) if args.models else None}.items() if v is not None}
+    if args.calibration:                    # a setting given on the command line applies to every model
+        over["calibration_by_model"] = {}
+    if args.cutoff_mode:
+        over["cutoff_mode_by_model"] = {}
     cfg = replace(cfg, **over)
     fcfg = load_feature_config(args.features_config)
     if args.groups:
@@ -228,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     all_days = sorted({d for f, e in folds for d in f + e})
     rows = load_rows(features_root, all_days, s, unlocked)
     print(f"mode {args.mode}: {len(all_days)} day(s), {len(rows):,} rows, models {', '.join(cfg.run)}, "
-          f"features {', '.join(fcfg.groups)}, calibration {cfg.calibration}, cutoffs {cfg.cutoff_mode}")
+          f"features {', '.join(fcfg.groups)}, {cfg.settings_line()}")
     pred = predict_folds(rows, folds, cfg, model_features)
 
     table = metric_table(pred, cfg)
@@ -246,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(eval_days) < cfg.min_days_for_ci:
         warnings.append(f"Only {len(eval_days)} evaluation day(s): intervals from resampling days are "
                         f"unreliable below {cfg.min_days_for_ci} days.")
-    if cfg.calibration != "none" and min(len(f) for f, _ in folds) < 2:
+    if any(cfg.calibration_of(m) != "none" for m in cfg.run) and min(len(f) for f, _ in folds) < 2:
         warnings.append("Calibration needs at least 2 fit days; folds with fewer were left uncalibrated.")
     gaps = [str(d) for d in pd.date_range(min(all_days), max(all_days)).date if d not in set(all_days)]
     if gaps:

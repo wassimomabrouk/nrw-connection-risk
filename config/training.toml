@@ -14,7 +14,7 @@ fold_days = 7                     # days evaluated per fold (one week covers eve
 [models]
 run = ["B0", "B1", "B2", "B3-lin", "B3", "lr", "gbm"]   # baselines first; lr before gbm = simpler first
 cutoff_mode = "separate"          # "separate": one model per cutoff; "feature": cutoff as an input
-calibration = "none"              # "none", "platt" or "isotonic" (chosen on validation)
+calibration = "none"              # "none", "platt" or "isotonic"; default of every model, see below
 calibration_folds = 5             # day blocks for the out-of-fold predictions the calibrator is fit on
 first_fit_day = "2026-09-30"      # models are fit on days from here: the first day with feeder data (e07)
 
@@ -22,6 +22,10 @@ first_fit_day = "2026-09-30"      # models are fit on days from here: the first 
 gbm = 0                           # tuned in e08 (config/tuning.toml, DESIGN.md section 4): all days kept
 B3 = 0
 lr = 0
+
+[calibration_by_model]            # chosen on validation per model (config/validation.toml, DESIGN.md
+                                  # section 4); a model not listed uses [models] calibration
+[cutoff_mode_by_model]            # likewise for [models] cutoff_mode
 
 [lr]
 C = 1.0

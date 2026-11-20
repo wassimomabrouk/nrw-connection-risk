@@ -146,7 +146,7 @@ def variants_and_tests(sc: SelectionConfig) -> tuple[dict[str, Variant], list[Te
 
 def model_config(cfg: TrainingConfig) -> TrainingConfig:
     """The model as deployed, without calibration (chosen later on validation)."""
-    return replace(cfg, cutoff_mode="separate", calibration="none")
+    return replace(cfg, cutoff_mode="separate", calibration="none", calibration_by_model={}, cutoff_mode_by_model={})
 
 
 def folds_for(days: list[date], start: date | None, min_train_days: int):
