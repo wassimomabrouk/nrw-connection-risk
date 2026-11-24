@@ -36,6 +36,7 @@ class TrainingConfig:
     fit_window: dict = field(default_factory=dict)   # model -> days of history it is fit on (0 or absent: all)
     calibration_by_model: dict = field(default_factory=dict)   # model -> calibration where validation chose
     cutoff_mode_by_model: dict = field(default_factory=dict)   # model -> cutoff mode   differently from the default
+    decision: dict = field(default_factory=dict)     # fixed on validation: model, thresholds {model: p}, from_run
     slack_buckets: tuple[int, ...] = (4, 6, 8, 10, 15, 20, 31)
     smoothing: float = 20.0
     primary_cutoff: int = 30
@@ -61,6 +62,13 @@ class TrainingConfig:
             bad = {k: v for k, v in d.items() if k not in BASELINES + MODELS or v not in allowed}
             if bad:
                 raise ValueError(f"{what} needs known models and one of {allowed}: {bad}")
+        if self.decision:
+            m, thr = self.decision.get("model"), self.decision.get("thresholds", {})
+            if m not in MODELS or m not in thr:
+                raise ValueError(f"[decision] needs model (lr or gbm) and a threshold for it: {self.decision}")
+            bad = {k: v for k, v in thr.items() if k not in BASELINES + MODELS or not 0 < float(v) < 1}
+            if bad:
+                raise ValueError(f"[decision] thresholds need known models and values in (0, 1): {bad}")
         bad = {k: v for k, v in self.fit_window.items() if k not in BASELINES + MODELS or int(v) < 0}
         if bad:
             raise ValueError(f"fit_window needs known models and days >= 0: {bad}")
@@ -108,6 +116,8 @@ def load_training_config(path: Path) -> TrainingConfig:
         fit_window={k: int(v) for k, v in c.get("fit_window", {}).items()},
         calibration_by_model=dict(c.get("calibration_by_model", {})),
         cutoff_mode_by_model=dict(c.get("cutoff_mode_by_model", {})),
+        decision={**c["decision"], "thresholds": {k: float(v) for k, v in c["decision"].get("thresholds", {}).items()}}
+        if c.get("decision") else {},
         slack_buckets=tuple(int(x) for x in c["history"]["slack_buckets"]),
         smoothing=float(c["history"]["smoothing"]),
         primary_cutoff=int(e["primary_cutoff"]), headline_baseline=e["headline_baseline"],

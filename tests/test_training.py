@@ -2,6 +2,7 @@
 end-to-end runs on synthetic data with a known truth."""
 import json
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -252,3 +253,40 @@ def test_test_mode_is_locked_and_logged(tmp_path):
     folds = json.loads((runs["test"] / "run.json").read_text())["folds"][0]
     assert folds["fit"] == ["2026-11-06", "2026-11-07", "2026-11-20", "2026-11-21"]
     assert folds["evaluate"] == ["2026-11-23"]
+
+
+def test_test_mode_uses_the_model_and_thresholds_fixed_on_validation(tmp_path):
+    """The test never chooses: the model and both thresholds come from [decision], fixed on
+    validation; a config without them is refused before any test day is read."""
+    feats = tmp_path / "features"
+    write_days(feats, D("2026-11-05"), 4, 1500)          # training
+    write_days(feats, D("2026-11-20"), 1, 1500, seed=1)  # validation
+    write_days(feats, D("2026-11-23"), 2, 1500, seed=2)  # test
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "config" / "training.toml").read_text(encoding="utf-8")
+    fixed = tmp_path / "fixed.toml"
+    fixed.write_text(text.replace('model = "gbm"', 'model = "lr"').replace(
+        "gbm = 0.544547923321601", "lr = 0.9").replace("B3 = 0.5259348391562945", "B3 = 0.05"), encoding="utf-8")
+    none = tmp_path / "none.toml"
+    none.write_text(text[:text.index("[decision]")] + text[text.index("[lr]"):], encoding="utf-8")
+    base = ["--features", str(feats), "--out", str(tmp_path / "runs"), "--test-log", str(tmp_path / "log.jsonl"),
+            "--mode", "test", "--final", "--models", "B2", "B3", "lr", "gbm"]
+    with pytest.raises(SystemExit, match=r"set \[decision\]"):
+        main(base + ["--config", str(none)])
+    with pytest.raises(SystemExit, match="include it in --models"):
+        main(base[:-4] + ["B2", "B3", "gbm", "--config", str(fixed)])
+    assert not (tmp_path / "runs").exists() and not (tmp_path / "log.jsonl").exists()
+
+    assert main(base + ["--config", str(fixed)]) == 0
+    run = next((tmp_path / "runs").iterdir())
+    info = json.loads((run / "run.json").read_text())
+    assert info["selected_model"] == "lr"                     # fixed, although gbm may be better here
+    d = info["decision"]
+    assert d["threshold"] == 0.9 and d["baseline"] == {**d["baseline"], "name": "B3", "threshold": 0.05}
+    assert d["threshold_source"] == "fixed on validation (20261124-214302-validation)"
+    pred = pd.read_parquet(run / "predictions.parquet")
+    g = pred[pred.cutoff_min == 30]
+    y = g.label_fail.astype(int).to_numpy()
+    assert d["model_at_threshold"]["recall"] == pytest.approx(((g.p_lr >= 0.9) & (y == 1)).sum() / y.sum())
+    assert d["baseline"]["at_threshold"]["recall"] == pytest.approx(((g.p_B3 >= 0.05) & (y == 1)).sum() / y.sum())
+    assert "Thresholds: fixed on validation" in (run / "report.md").read_text(encoding="utf-8")

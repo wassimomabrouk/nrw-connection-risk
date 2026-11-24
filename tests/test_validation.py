@@ -36,8 +36,12 @@ def test_repo_config_is_the_pre_registered_plan():
         (30, 0.002, 2.0, 0.002)
     assert vc.report == "reports/validation.md"
     cfg = load_training_config(ROOT / "config" / "training.toml")
-    assert cfg.calibration_by_model == {} and cfg.cutoff_mode_by_model == {} and cfg.selection_tie == 0.01
-    assert all((cfg.calibration_of(m), cfg.cutoff_mode_of(m)) == ("none", "separate") for m in ("gbm", "B3", "lr"))
+    assert cfg.selection_tie == 0.01
+    # the choices of the validation run (2026-11-24): only lr changed
+    assert {m: (cfg.calibration_of(m), cfg.cutoff_mode_of(m)) for m in ("gbm", "B3", "lr")} == {
+        "gbm": ("none", "separate"), "B3": ("none", "separate"), "lr": ("isotonic", "separate")}
+    assert cfg.decision["model"] == "gbm" and cfg.decision["from_run"] == "20261124-214302-validation"
+    assert cfg.decision["thresholds"] == {"gbm": 0.544547923321601, "B3": 0.5259348391562945}
     # the same budget for the model and its benchmark: 5 alternatives each, plus the noise run
     assert len(candidates(vc, cfg, "gbm")) == len(candidates(vc, cfg, "B3")) == 7
     assert len(candidates(vc, cfg, "lr")) == 6

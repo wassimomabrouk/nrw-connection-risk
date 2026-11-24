@@ -96,11 +96,15 @@ def write_report(path: Path, info: dict, table: pd.DataFrame, comp: pd.DataFrame
         db, mm = d["db_rule"], d.get("model_at_threshold")
         out += [f"## Decision layer ({d['cutoff']} min)", ""]
         rows = [["DB rule (B2)", "", _f(db["precision"], 3), _f(db["recall"], 3), _f(db["false_alarm_rate"], 3)]]
-        if mm:
-            rows.append([NAMES[d["model"]], _f(d["threshold"], 3), _f(mm["precision"], 3), _f(mm["recall"], 3),
-                         _f(mm["false_alarm_rate"], 3)])
+        for name, thr, at in [(d["model"], d["threshold"], mm)] + (
+                [(d["baseline"]["name"], d["baseline"]["threshold"], d["baseline"]["at_threshold"])]
+                if d.get("baseline") else []):
+            if at:
+                rows.append([NAMES[name], _f(thr, 4), _f(at["precision"], 3), _f(at["recall"], 3),
+                             _f(at["false_alarm_rate"], 3)])
+        src = d.get("threshold_source", "matched to the DB rule's precision on these rows")
         out += [_table(["", "threshold", "precision", "share of failures flagged", "false-alarm rate"], rows), "",
-                "The model's threshold is set to match the DB rule's precision.", ""]
+                f"Thresholds: {src}.", ""]
 
     # ---- slices
     sel = info.get("selected_model")

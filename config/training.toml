@@ -25,7 +25,16 @@ lr = 0
 
 [calibration_by_model]            # chosen on validation per model (config/validation.toml, DESIGN.md
                                   # section 4); a model not listed uses [models] calibration
+lr = "isotonic"                   # validation 2026-11-24: +1.13% at 30 min
 [cutoff_mode_by_model]            # likewise for [models] cutoff_mode
+lr = "separate"
+
+[decision]                        # fixed on validation, applied unchanged on the test (DESIGN.md sections 4, 5)
+model = "gbm"                     # step 2: lr 5.2% worse at 30 min
+from_run = "20261124-214302-validation"
+[decision.thresholds]             # step 3: as precise as DB's rule (84.8%) on the validation days, at 30 min
+gbm = 0.544547923321601
+B3 = 0.5259348391562945
 
 [lr]
 C = 1.0

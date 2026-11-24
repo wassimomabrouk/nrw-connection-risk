@@ -139,21 +139,51 @@ def select_model(table: pd.DataFrame, cfg: TrainingConfig) -> str | None:
     return best
 
 
-def decision_layer(pred: pd.DataFrame, cfg: TrainingConfig, model: str) -> dict | None:
-    """At the primary cutoff: the threshold at which the model is as precise as the DB rule,
-    and what share of failing connections each flags, at what false-alarm rate."""
+def decision_layer(pred: pd.DataFrame, cfg: TrainingConfig, model: str, fixed: dict | None = None) -> dict | None:
+    """At the primary cutoff: what share of failing connections the DB rule, the model and B3
+    flag, at what precision and false-alarm rate. Thresholds are either `fixed` (model ->
+    probability, chosen on validation and applied unchanged, as on the test) or chosen on the
+    evaluated rows themselves, where each model is as precise as the DB rule."""
     g = pred[pred.cutoff_min == cfg.primary_cutoff]
     if "p_B2" not in g or model not in cfg.run:
         return None
     y = g.label_fail.astype(int).to_numpy()
     prec, rec, far = precision_recall_at(y, g.p_B2.to_numpy() == 1)
-    m_rec, thr = recall_at_precision(y, g[f"p_{model}"].to_numpy(), prec)
+
+    def at(name: str) -> tuple[float, dict | None]:
+        p = g[f"p_{name}"].to_numpy()
+        thr = fixed[name] if fixed else recall_at_precision(y, p, prec)[1]
+        if np.isnan(thr):
+            return thr, None
+        return thr, dict(zip(("precision", "recall", "false_alarm_rate"), precision_recall_at(y, p >= thr)))
+
+    thr, mm = at(model)
     out = {"cutoff": cfg.primary_cutoff, "db_rule": {"precision": prec, "recall": rec, "false_alarm_rate": far},
-           "model": model, "threshold": thr}
-    if not np.isnan(thr):
-        out["model_at_threshold"] = dict(zip(("precision", "recall", "false_alarm_rate"),
-                                             precision_recall_at(y, g[f"p_{model}"].to_numpy() >= thr)))
+           "model": model, "threshold": thr,
+           "threshold_source": f"fixed on validation ({cfg.decision.get('from_run', '?')})" if fixed
+           else "matched to the DB rule's precision on these rows"}
+    if mm:
+        out["model_at_threshold"] = mm
+    base = cfg.headline_baseline
+    if base in cfg.run and (not fixed or base in fixed):
+        b_thr, bm = at(base)
+        out["baseline"] = {"name": base, "threshold": b_thr, "at_threshold": bm}
     return out
+
+
+def decision_for_test(cfg: TrainingConfig) -> tuple[str | None, dict | None]:
+    """The model and thresholds the test uses: fixed on validation (`[decision]` in
+    config/training.toml), never chosen on the test days. Refuses to run without them when the
+    run includes a model."""
+    if not any(m in cfg.run for m in MODELS):
+        return None, None
+    d = cfg.decision
+    if not d:
+        raise SystemExit("The test needs the model and decision thresholds chosen on validation: set [decision] "
+                         "in config/training.toml from the validation run (DESIGN.md section 4).")
+    if d["model"] not in cfg.run:
+        raise SystemExit(f"The test evaluates the model chosen on validation ({d['model']}); include it in --models.")
+    return d["model"], dict(d["thresholds"])
 
 
 # ---------------------------------------------------------------- test lock
@@ -224,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         folds = [(train, val)]
     else:
         entries = check_test_log(args.test_log, args.final, args.rerun_reason)
+        test_model, fixed = decision_for_test(cfg)          # before any test day is read
         test = days_in("test", avail, s)
         unlocked = frozenset({"test"})
         if not test:
@@ -238,8 +269,12 @@ def main(argv: list[str] | None = None) -> int:
     table = metric_table(pred, cfg)
     comp = comparisons(pred, cfg)
     days_tab = per_day(pred, cfg)
-    selected = select_model(table, cfg)
-    decision = decision_layer(pred, cfg, selected) if selected else None
+    if args.mode == "test":                 # fixed on validation, never chosen on the test days
+        selected = test_model
+        decision = decision_layer(pred, cfg, selected, fixed) if selected else None
+    else:
+        selected = select_model(table, cfg)
+        decision = decision_layer(pred, cfg, selected) if selected else None
     rel = {m: reliability(pred.loc[pred.cutoff_min == cfg.primary_cutoff, "label_fail"].astype(int).to_numpy(),
                           pred.loc[pred.cutoff_min == cfg.primary_cutoff, f"p_{m}"].to_numpy(),
                           cfg.calibration_bins)

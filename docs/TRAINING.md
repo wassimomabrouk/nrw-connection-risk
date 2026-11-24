@@ -30,7 +30,7 @@ Logistic regression: numeric inputs clipped at the training 0.5%/99.5% quantiles
 
 - **cv**: rolling origin within the training period. The first fold fits on the first 14 days and evaluates the next 7; every later fold adds the previous block to the fit. No fold ever fits on a day after the days it evaluates.
 - **validate**: fit on all training days, evaluate on the validation period. Used for model, calibration and threshold choices.
-- **test**: fit on training + validation, evaluate on the test period. The loader refuses test and robustness days unless the mode unlocks them; `--mode test` additionally requires `--final`, and every evaluation is appended to `reports/test_log.jsonl` (kept in git). A second evaluation needs `--rerun-reason "..."`, which is logged next to the first.
+- **test**: fit on training + validation, evaluate on the test period. The model and the decision thresholds are not chosen here: they come from `[decision]` in `config/training.toml`, fixed on validation, and the run refuses to start without them (before reading any test day). The loader refuses test and robustness days unless the mode unlocks them; `--mode test` additionally requires `--final`, and every evaluation is appended to `reports/test_log.jsonl` (kept in git). A second evaluation needs `--rerun-reason "..."`, which is logged next to the first.
 
 ## Feature selection (e06)
 
@@ -64,6 +64,8 @@ python -m nrw_connection_risk.training.validation --bundle models/<deployed mode
 
 Makes the choices DESIGN.md leaves to the validation period, with the rule pre-registered in DESIGN.md section 4 and `config/validation.toml`, in one run: (1) calibration (none, Platt, isotonic) and cutoff mode (one model per cutoff, or the cutoff as an input) for gbm, B3 and lr each on its own, against the current settings, by the tuning rule (seed-noise floor, interval from resampling whole days, no loss at the other cutoffs); (2) lr or gbm, the better log loss at 30 minutes, within 1% the simpler; (3) the decision threshold of the selected model and of B3, where each is as precise as DB's rule on the validation days at 30 minutes, applied unchanged on the test. Every model is fit on the training days only; the validation days are only predicted, and test days are never read. Refuses an incomplete training or validation period (`--allow-missing` overrides and is recorded). `--bundle` checks the deployed model against the run's own fit with the current settings (identical when it was fit on the same days and settings). Writes `runs/<timestamp>-validation/` (`report.md`, `decision.json`, the predictions of the current and chosen settings and of the baselines) and a copy of the report to `reports/validation.md`. The report lists the lines to set in `config/training.toml`.
 
+Result (run of 2026-11-24, `reports/validation.md`, DESIGN.md section 4): gbm and B3 keep their settings, lr gets isotonic calibration (+1.1% at 30 minutes), gbm is selected (lr 5% worse), thresholds gbm 0.5445 and B3 0.5259; gbm against B3 +4.4% at 30 minutes, better on all 14 days. The deployed bundle was identical to the run's own fit. The run took 1.5 hours on a laptop (the calibrated variants need five extra fits each).
+
 How models are fit, set in `config/training.toml`: `first_fit_day` (models only use days from then, here the first day with feeder data), `[fit_window]` (days of history per model, 0 = all), `[b3]` (B3's own gradient-boosting settings, empty = the same as `[gbm]`), and `[calibration_by_model]` / `[cutoff_mode_by_model]` (a model's own calibration and cutoff mode where validation chose differently from `[models]`; `--calibration` and `--cutoff-mode` on the command line apply to every model). Evaluation, the fit command and the live bundle all follow them; the model card records the days each model was fit on.
 
 ## Output: `runs/<timestamp>-<mode>/`
@@ -78,7 +80,7 @@ How models are fit, set in `config/training.toml`: `first_fit_day` (models only 
 
 Metrics: log loss (primary, at 30 min), Brier score, ROC AUC, calibration table, and recall at the precision of the DB rule. Intervals come from resampling whole service days (1,000 resamples; 200 for AUC), because connections on one day share disruptions. Below 10 evaluation days the report warns that the intervals are unreliable.
 
-Model selection (reported in every run, binding only on validation): best log loss at 30 minutes among lr and gbm; within 1%, the simpler (lr) wins.
+Model selection (reported in cv and validate runs): best log loss at 30 minutes among lr and gbm; within 1%, the simpler (lr) wins. The binding choice is made by the validation run (below) and written to `[decision]`; the test uses it. The decision layer of cv and validate runs sets each threshold where the model is as precise as the DB rule on the evaluated rows; the test applies the thresholds of `[decision]` unchanged.
 
 ## Tests
 
