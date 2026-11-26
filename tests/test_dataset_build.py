@@ -144,3 +144,17 @@ def test_feeder_data_does_not_change_the_hub_dataset(tmp_path):
     with_feeder, _ = build_day(DAY, write_parsed(tmp_path / "b", scenario() + feeder), CFG)
     pd.testing.assert_frame_equal(base.drop(columns=["collector_age_min"]),
                                   with_feeder.drop(columns=["collector_age_min"]))
+
+
+def test_compare_builds_tool(tmp_path):
+    import importlib.util
+    from pathlib import Path as P
+    spec = importlib.util.spec_from_file_location("cb", P(__file__).resolve().parents[1] / "tools" / "compare_builds.py")
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    df = pd.DataFrame({"a": [1.0, 2.0], "b": ["x", "y"]})
+    for root, frame in (("one", df), ("two", df), ("three", df.assign(a=[1.0, 2.5]))):
+        (tmp_path / root / "service_day=2026-11-24").mkdir(parents=True)
+        frame.to_parquet(tmp_path / root / "service_day=2026-11-24" / "part-0.parquet")
+    assert cb.main([str(tmp_path / "one"), str(tmp_path / "two")]) == 0
+    assert cb.main([str(tmp_path / "one"), str(tmp_path / "three")]) == 1

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nrw_connection_risk.dataset.state import state_at
+from nrw_connection_risk.dataset.state import event_key, state_at
 from nrw_connection_risk.features.columns import ALL_FEATURES, GROUPS, feature_columns
 from nrw_connection_risk.features.compute import (compute_all, context, feeder, freshness, hub, hub_state,
                                                   messages, trend)
@@ -21,13 +21,15 @@ CFG = FeatureConfig(feeders=((NEUSS, "Neuss Hbf"), (DORTMUND, "Dortmund Hbf")))
 KOELN = "8000207"
 
 
-def obs_frame(rows):
-    """(key, obs, ct, cs) tuples -> observation table as load_window returns it."""
+def obs_frame(rows, eva=KOELN):
+    """('stop|event', obs, ct, cs) tuples at `eva` (one station or one per row) -> observation
+    table as load_window returns it."""
     o = pd.DataFrame(rows, columns=["key", "obs", "ct", "cs"])
+    o["eva"] = eva
+    o["key"] = o.eva + "|" + o.key                     # event_key: eva|stop_id|event
     o["obs"] = pd.to_datetime(o.obs).astype("datetime64[ns]")
     o["ct"] = pd.to_datetime(o.ct).astype("datetime64[ns]")
     o["ct_raw"] = None
-    o["eva"] = KOELN
     return o
 
 
@@ -61,7 +63,7 @@ def test_trend_is_change_of_db_delay():
     # A (planned 08:12): +2 min known from 07:00, +8 min known from 07:40
     o = obs_frame([("A|ar", "2026-09-24 07:00", "2026-09-24 08:14", None),
                    ("A|ar", "2026-09-24 07:40", "2026-09-24 08:20", None)])
-    rows = pd.DataFrame({"stop_id_a": ["A", "A"], "stop_id_b": ["B", "B"],
+    rows = pd.DataFrame({"eva": KOELN, "stop_id_a": ["A", "A"], "stop_id_b": ["B", "B"],
                          "t_cut": [T("2026-09-24 07:50"), T("2026-09-24 07:25")],
                          "pt_a": [T("2026-09-24 08:12")] * 2, "pt_b": [T("2026-09-24 08:25")] * 2,
                          "db_delay_a_min": [8.0, 2.0], "db_delay_b_min": [0.0, 0.0]})
@@ -74,7 +76,7 @@ def test_trend_is_change_of_db_delay():
 def test_freshness_whole_minutes_since_last_observation():
     o = obs_frame([("A|ar", "2026-09-24 07:48:25", "2026-09-24 08:14", None),
                    ("B2|dp", "2026-09-24 07:20:50", "2026-09-24 08:30", None)])
-    rows = pd.DataFrame({"stop_id_a": ["A", "A2"], "stop_id_b": ["B", "B2"],
+    rows = pd.DataFrame({"eva": KOELN, "stop_id_a": ["A", "A2"], "stop_id_b": ["B", "B2"],
                          "t_cut": [T("2026-09-24 07:50")] * 2})
     out = freshness(rows, o)
     assert out.age_a_min[0] == 2 and np.isnan(out.age_a_min[1])       # 07:48:25 -> marks 07:49, 07:50
@@ -87,7 +89,7 @@ def test_freshness_does_not_depend_on_polling_or_scoring_second():
     def ages(poll_second, cut):
         o = obs_frame([("A|ar", f"2026-09-24 07:4{m}:{poll_second:02d}", "2026-09-24 08:14", None)
                        for m in (5, 6)])
-        rows = pd.DataFrame({"stop_id_a": ["A"], "stop_id_b": ["B"], "t_cut": [T(cut)]})
+        rows = pd.DataFrame({"eva": KOELN, "stop_id_a": ["A"], "stop_id_b": ["B"], "t_cut": [T(cut)]})
         return freshness(rows, o).age_a_min[0]
     training = [ages(s, "2026-09-24 07:50:00") for s in (2, 25, 50)]      # cut at the minute mark
     live = [ages(s, "2026-09-24 07:50:37") for s in (2, 25, 50)]          # scored 37 s after it
@@ -95,37 +97,39 @@ def test_freshness_does_not_depend_on_polling_or_scoring_second():
     # an observation after the cutoff minute's mark is not used, even if the service scores later
     o = obs_frame([("A|ar", "2026-09-24 07:46:10", "2026-09-24 08:14", None),
                    ("A|ar", "2026-09-24 07:50:20", "2026-09-24 08:15", None)])
-    rows = pd.DataFrame({"stop_id_a": ["A"], "stop_id_b": ["B"], "t_cut": [T("2026-09-24 07:50:37")]})
+    rows = pd.DataFrame({"eva": KOELN, "stop_id_a": ["A"], "stop_id_b": ["B"], "t_cut": [T("2026-09-24 07:50:37")]})
     assert freshness(rows, o).age_a_min[0] == 4
 
 
 def test_first_seen_messages_parses_and_keeps_earliest():
     raw = pd.DataFrame({
-        "stop_id": ["A", "A", "A", "B"], "event": ["ar", "ar", "", "dp"],
+        "eva": KOELN, "stop_id": ["A", "A", "A", "B"], "event": ["ar", "ar", "", "dp"],
         "obs": pd.to_datetime(["2026-09-24 07:10", "2026-09-24 07:00", "2026-09-24 06:00", "2026-09-24 07:30"]),
         "event_msgs": ["d:43|q:70", "d:43", None, "d:80"],
         "stop_msgs": [None, None, "h:0|c:0", None]})
     ev, st = first_seen_messages(raw)
     ev = ev.set_index(["key", "type", "code"]).obs
-    assert ev[("A|ar", "d", "43")] == T("2026-09-24 07:00")     # earliest of two sightings
-    assert ev[("A|ar", "q", "70")] == T("2026-09-24 07:10")
-    assert ev[("B|dp", "d", "80")] == T("2026-09-24 07:30")
-    assert set(zip(st.stop_id, st.type)) == {("A", "h"), ("A", "c")}
+    k = KOELN + "|"
+    assert ev[(k + "A|ar", "d", "43")] == T("2026-09-24 07:00")     # earliest of two sightings
+    assert ev[(k + "A|ar", "q", "70")] == T("2026-09-24 07:10")
+    assert ev[(k + "B|dp", "d", "80")] == T("2026-09-24 07:30")
+    assert set(zip(st.stop, st.type)) == {(k + "A", "h"), (k + "A", "c")}
 
 
 def test_first_seen_messages_empty_input():
-    ev, st = first_seen_messages(pd.DataFrame(columns=["stop_id", "event", "obs", "event_msgs", "stop_msgs"]))
+    ev, st = first_seen_messages(pd.DataFrame(columns=["eva", "stop_id", "event", "obs", "event_msgs", "stop_msgs"]))
     assert ev.empty and st.empty and list(ev.columns) == ["key", "type", "code", "obs"]
 
 
 def test_messages_count_only_what_was_seen_before_the_cutoff():
-    ev = pd.DataFrame({"key": ["A|ar", "A|ar", "A|ar", "B|dp"], "type": ["d", "d", "q", "d"],
+    k = KOELN + "|"
+    ev = pd.DataFrame({"key": [k + "A|ar", k + "A|ar", k + "A|ar", k + "B|dp"], "type": ["d", "d", "q", "d"],
                        "code": ["43", "80", "70", "43"],
                        "obs": pd.to_datetime(["2026-09-24 07:00", "2026-09-24 08:00", "2026-09-24 07:10",
                                               "2026-09-24 07:05"])})
-    st = pd.DataFrame({"stop_id": ["A", "B"], "type": ["h", "c"],
+    st = pd.DataFrame({"stop": [k + "A", k + "B"], "type": ["h", "c"],
                        "obs": pd.to_datetime(["2026-09-24 06:00", "2026-09-24 09:00"])})
-    rows = pd.DataFrame({"stop_id_a": ["A", "A"], "stop_id_b": ["B", "B"],
+    rows = pd.DataFrame({"eva": KOELN, "stop_id_a": ["A", "A"], "stop_id_b": ["B", "B"],
                          "t_cut": [T("2026-09-24 07:30"), T("2026-09-24 08:30")]})
     out = messages(rows, ev, st)
     assert list(out.n_delay_codes_a) == [1, 2]      # code 80 appears at 08:00
@@ -201,7 +205,7 @@ def feeder_example():
         ("n3|ar", "2026-09-24 07:45", "2026-09-24 07:42", None),
         ("d1|dp", "2026-09-24 08:02", "2026-09-24 08:15", None),
         ("d2|ar", "2026-09-24 07:57", "2026-09-24 07:56", None),
-    ])
+    ], eva=[NEUSS] * 3 + [DORTMUND] * 2)
     return pd.concat([hub_plan, fed], ignore_index=True), obs
 
 
@@ -290,7 +294,7 @@ def random_world(seed: int, n_trains: int = 80):
 
     n_obs = 800
     ev = plan.sample(n_obs, replace=True, random_state=seed).reset_index(drop=True)
-    obs = pd.DataFrame({"key": ev.stop_id + "|" + ev.event, "eva": ev.eva,
+    obs = pd.DataFrame({"key": event_key(ev.eva, ev.stop_id, ev.event), "eva": ev.eva,
                         "obs": ev.pt - minute(rng.integers(-40, 200, n_obs)),
                         "ct": ev.pt + minute(rng.integers(0, 25, n_obs)), "ct_raw": None,
                         "cs": np.where(rng.random(n_obs) < 0.05, "c", None)})
@@ -299,13 +303,13 @@ def random_world(seed: int, n_trains: int = 80):
 
     n_msg = 150
     em = plan.sample(n_msg, replace=True, random_state=seed + 1).reset_index(drop=True)
-    event_msgs = pd.DataFrame({"key": em.stop_id + "|" + em.event,
+    event_msgs = pd.DataFrame({"key": event_key(em.eva, em.stop_id, em.event),
                                "type": rng.choice(["d", "q"], n_msg), "code": rng.choice(["43", "80", "70"], n_msg),
                                "obs": (em.pt - minute(rng.integers(-30, 200, n_msg))).astype("datetime64[ns]")})
     event_msgs = event_msgs.groupby(["key", "type", "code"], as_index=False).obs.min()
-    stop_msgs = pd.DataFrame({"stop_id": em.stop_id, "type": rng.choice(["h", "c"], n_msg),
+    stop_msgs = pd.DataFrame({"stop": em.eva + "|" + em.stop_id, "type": rng.choice(["h", "c"], n_msg),
                               "obs": (em.pt - minute(rng.integers(-30, 300, n_msg))).astype("datetime64[ns]")})
-    stop_msgs = stop_msgs.groupby(["stop_id", "type"], as_index=False).obs.min()
+    stop_msgs = stop_msgs.groupby(["stop", "type"], as_index=False).obs.min()
 
     # query rows: arrival of train i, departure of train j at the same hub, cutoffs 60/30/10
     hubs = plan[plan.eva.isin([KOELN, "8000085"])]

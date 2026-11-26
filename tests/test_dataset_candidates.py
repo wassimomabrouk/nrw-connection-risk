@@ -108,3 +108,26 @@ def test_output_columns_and_segments():
     assert (r.segment_a, r.segment_b) == ("regional", "long-distance")
     assert (r.prev_station_a, r.next_station_b, r.destination_b) == ("Köln-Ehrenfeld", "Siegburg/Bonn", "Frankfurt(Main)Hbf")
     assert segment("S") == "S-Bahn" and segment(None) == "unknown"
+
+
+def test_one_stop_id_at_two_hubs_stays_two_stops():
+    """DB's feed gave the National Express RE1 the same stop id at Duisburg and Köln (from
+    2026-11-24). Each hub's candidates must be what they would be if the ids differed: the
+    builder used to fail on the duplicate, and the continuation path must come from the
+    same station."""
+    hubs = {"8000086": "Duisburg Hbf", "8000207": "Köln Hbf"}
+    nx = "-5696427854597781402-2611242218-12"
+    at_duisburg = [ev(nx, "ar", "08:00", "Hamm(Westf)Hbf|Essen Hbf", eva="8000086"),
+                   ev(nx, "dp", "08:02", "Düsseldorf Hbf|Köln Hbf", eva="8000086"),
+                   ev("2-2609240900-1", "dp", "08:10", "Krefeld Hbf", eva="8000086"),
+                   ev("3-2609240900-1", "dp", "08:12", "Düsseldorf Hbf", eva="8000086")]   # A itself goes there
+    at_koeln = [ev(nx, "ar", "08:50", "Essen Hbf|Duisburg Hbf|Düsseldorf Hbf", eva="8000207"),
+                ev(nx, "dp", "08:56", "Köln Messe/Deutz|Aachen Hbf", eva="8000207"),
+                ev("4-2609240900-1", "dp", "09:05", "Bonn Hbf", eva="8000207"),
+                ev("5-2609240900-1", "dp", "09:10", "Aachen Hbf", eva="8000207")]          # A itself goes there
+    both, _ = build_candidates(pd.DataFrame(at_duisburg + at_koeln), T0, T1, hubs)
+    for hub, rows in (("8000086", at_duisburg), ("8000207", at_koeln)):
+        alone, _ = build_candidates(pd.DataFrame(rows), T0, T1, hubs)
+        got = both[both.eva == hub].reset_index(drop=True)
+        pd.testing.assert_frame_equal(got, alone.reset_index(drop=True))
+    assert set(zip(both.eva, both.stop_id_b)) == {("8000086", "2-2609240900-1"), ("8000207", "4-2609240900-1")}

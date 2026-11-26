@@ -99,8 +99,8 @@ def test_report_contents(monitored):
 
 
 def test_unmatched_and_excluded_rows_are_not_evaluated():
-    pred = pd.DataFrame({"stop_id_a": ["a", "b"], "stop_id_b": ["x", "y"], "cutoff_min": [30, 30]})
-    out = pd.DataFrame({"stop_id_a": ["b"], "stop_id_b": ["y"], "cutoff_min": [30], "label_fail": [True],
+    pred = pd.DataFrame({"eva": "8000207", "stop_id_a": ["a", "b"], "stop_id_b": ["x", "y"], "cutoff_min": [30, 30]})
+    out = pd.DataFrame({"eva": "8000207", "stop_id_a": ["b"], "stop_id_b": ["y"], "cutoff_min": [30], "label_fail": [True],
                         "fail_reason": ["delay"], "eligible": [False], "exclusion_reason": ["collector_gap"]})
     assert list(join(pred, out).outcome) == ["not_a_candidate", "excluded"]
 
@@ -114,7 +114,8 @@ def test_day_without_outcomes_yet(tmp_path, monitored):
 
 
 def test_prediction_log_reading_filters_the_day_and_dedupes(tmp_path):
-    rows = pd.DataFrame({"stop_id_a": ["a", "a", "b"], "stop_id_b": ["x", "x", "y"], "cutoff_min": [30, 30, 30],
+    rows = pd.DataFrame({"eva": "8000207", "stop_id_a": ["a", "a", "b"], "stop_id_b": ["x", "x", "y"],
+                         "cutoff_min": [30, 30, 30],
                          "scored_at": pd.to_datetime(["2026-09-24 07:42", "2026-09-24 07:43", "2026-09-25 03:00"], utc=True),
                          "data_as_of": pd.to_datetime(["2026-09-24 07:41"] * 3, utc=True),
                          "pt_a": pd.to_datetime(["2026-09-24 08:12", "2026-09-24 08:12", "2026-09-25 03:30"], utc=True),

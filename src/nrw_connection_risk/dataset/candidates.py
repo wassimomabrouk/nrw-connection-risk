@@ -41,15 +41,15 @@ def build_candidates(plan: pd.DataFrame, t0: pd.Timestamp, t1: pd.Timestamp, hub
                      min_slack: int = 4, max_slack: int = 30) -> tuple[pd.DataFrame, list[dict]]:
     """Candidates for arrivals A with planned time in [t0, t1) at the hubs.
 
-    plan: one row per (stop_id, event) with eva, trip, pt, pt_raw, pp, line, path,
+    plan: one row per (eva, stop_id, event) with trip, pt, pt_raw, pp, line, path,
     wings, tra, cat, num, first_seen. Returns (candidates, funnel)."""
     if max_slack > 60:
         raise ValueError("max_slack above 60 minutes is not supported by the hourly join")
     plan = plan[plan.eva.isin(hubs)]
-    dep_path = plan[plan.event == "dp"].set_index("stop_id")["path"]
+    dep_path = plan[plan.event == "dp"].set_index(["eva", "stop_id"])["path"]      # a stop id is unique per station
     A = plan[(plan.event == "ar") & (plan.pt >= t0) & (plan.pt < t1)].copy()
     B = plan[plan.event == "dp"].copy()
-    A["cont_path"] = A.stop_id.map(dep_path)
+    A["cont_path"] = dep_path.reindex(pd.MultiIndex.from_arrays([A.eva, A.stop_id])).to_numpy()
 
     # a departure within max_slack of an arrival lies in the same or the next hour
     A["hkey"] = A.pt.dt.floor("h")
@@ -82,7 +82,7 @@ def build_candidates(plan: pd.DataFrame, t0: pd.Timestamp, t1: pd.Timestamp, hub
     # departure reaches. Departures at the same minute are judged together (no tie order).
     p = p.sort_values(["stop_id_a", "pt_b", "stop_id_b"], kind="stable").reset_index(drop=True)
     keep = pd.Series(False, index=p.index)
-    for _, g in p.groupby("stop_id_a", sort=False):
+    for _, g in p.groupby(["eva", "stop_id_a"], sort=False):
         covered = set(path(g.path_a.iat[0])) | set(path(g.cont_path.iat[0]))
         for _, same_minute in g.groupby("pt_b", sort=True):
             reached = [set(path(pb)) - covered for pb in same_minute.path_b]

@@ -28,7 +28,7 @@ from .candidates import build_candidates
 from .config import DatasetConfig, load_config
 from .load import ParsedLayerError, load_window
 from .metrics import roc_auc
-from .state import final_state, last_poll_at, state_at
+from .state import event_key, final_state, last_poll_at, state_at
 from .timeutil import is_ambiguous_local, service_day_bounds
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -54,8 +54,8 @@ def build_day(day: date, parsed_root: Path, cfg: DatasetConfig) -> tuple[pd.Data
         raise IncompleteDay(f"data ends {w.data_end} UTC, labels need data until {need_until} UTC")
 
     cands, funnel = build_candidates(w.plan, t0, t1, cfg.hubs, cfg.min_transfer_min, cfg.max_slack_min)
-    key_a = cands.stop_id_a + "|ar"
-    key_b = cands.stop_id_b + "|dp"
+    key_a = event_key(cands.eva, cands.stop_id_a, "ar")
+    key_b = event_key(cands.eva, cands.stop_id_b, "dp")
 
     # ---- label: final state after the event (DESIGN.md section 2) ----
     fa, fb = final_state(key_a, w.obs), final_state(key_b, w.obs)

@@ -7,9 +7,19 @@ from __future__ import annotations
 
 import pandas as pd
 
+KEY_SQL = "eva || '|' || stop_id || '|' || event"
+
+
+def event_key(eva, stop_id, event):
+    """Identity of an event: station, stop id and arrival or departure ('eva|stop_id|event').
+    A stop id is meant to name one call of a train, but DB's feed has given two calls of the
+    same train at two stations one id (National Express RE1 at Duisburg and Köln, from
+    2026-11-24), so the station is part of the key. Works on Series and on single values."""
+    return eva + "|" + stop_id + "|" + event
+
 
 def state_at(keys: pd.Series, times: pd.Series, obs: pd.DataFrame) -> pd.DataFrame:
-    """Latest observation of each event (key 'stop_id|event') collected at or before
+    """Latest observation of each event (key 'eva|stop_id|event', event_key) collected at or before
     the matching time. Returns ct, ct_raw, cs, obs aligned to the input index;
     all missing if the event had no observation yet (no change known: planned)."""
     q = pd.DataFrame({"key": keys.values, "t": times.values.astype("datetime64[ns]"),

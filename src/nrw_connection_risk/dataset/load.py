@@ -8,6 +8,7 @@ import duckdb
 import pandas as pd
 import pyarrow as pa
 
+from .state import KEY_SQL
 from .timeutil import to_naive_utc
 
 
@@ -17,7 +18,7 @@ class ParsedLayerError(RuntimeError):
 
 @dataclass
 class Window:
-    plan: pd.DataFrame          # one row per (stop_id, event): latest planned version, first_seen
+    plan: pd.DataFrame          # one row per (eva, stop_id, event): latest planned version, first_seen
     obs: pd.DataFrame           # every realtime observation of an event: key, obs, ct, ct_raw, cs
     polls: pd.DataFrame         # (eva, t): times at which the collector saw anything at a hub
     data_start: pd.Timestamp
@@ -87,14 +88,14 @@ def latest_obs(parsed_root: Path, t_from: pd.Timestamp, t_to: pd.Timestamp, min_
     only = "" if stations is None else "AND eva IN (" + ", ".join(f"'{e}'" for e in stations) + ")"
     try:
         df = con.execute(f"""
-            SELECT stop_id || '|' || event AS key, eva, collected_at AS obs, ct, ct_raw, cs
+            SELECT {KEY_SQL} AS key, eva, collected_at AS obs, ct, ct_raw, cs
             FROM parsed
             WHERE CAST(date AS DATE) BETWEEN DATE '{t_from.date().isoformat()}' AND DATE '{t_to.date().isoformat()}'
               AND collected_at >= TIMESTAMPTZ '{t_from.isoformat()}+00:00'
               AND collected_at < TIMESTAMPTZ '{t_to.isoformat()}+00:00' {only}
               AND source IN ('fchg', 'rchg') AND event IN ('ar', 'dp') AND (ct IS NOT NULL OR cs IS NOT NULL)
               AND parser_version >= {min_parser_version}
-            QUALIFY row_number() OVER (PARTITION BY stop_id, event ORDER BY collected_at DESC) = 1""").df()
+            QUALIFY row_number() OVER (PARTITION BY eva, stop_id, event ORDER BY collected_at DESC) = 1""").df()
     except duckdb.BinderException as e:
         raise ParsedLayerError(f"parsed files without parser_version: rebuild them ({e})") from e
     finally:
@@ -142,7 +143,7 @@ def load_window(parsed_root: Path, t_from: pd.Timestamp, t_to: pd.Timestamp,
         GROUP BY stop_id, event, eva, trip_key""").df()
 
     obs = con.execute(f"""
-        SELECT stop_id || '|' || event AS key, eva, collected_at AS obs, ct, ct_raw, cs
+        SELECT {KEY_SQL} AS key, eva, collected_at AS obs, ct, ct_raw, cs
         FROM parsed
         WHERE {where} {only} AND source IN ('fchg', 'rchg') AND event IN ('ar', 'dp')
           AND (ct IS NOT NULL OR cs IS NOT NULL)""").df()

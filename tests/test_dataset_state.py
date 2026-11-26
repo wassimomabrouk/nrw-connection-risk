@@ -57,3 +57,17 @@ def test_ambiguous_local_times():
     assert is_ambiguous_local("2610250230")        # repeated autumn hour
     assert is_ambiguous_local("2603290230")        # skipped spring hour
     assert not is_ambiguous_local("2610250330") and not is_ambiguous_local(None)
+
+
+def test_events_with_one_stop_id_at_two_stations_do_not_mix():
+    """The station is part of an event's identity (event_key): an observation at Köln never
+    becomes the state of the same stop id at Duisburg."""
+    from nrw_connection_risk.dataset.state import event_key
+    obs = pd.DataFrame({"key": [event_key("8000086", "nx-12", "ar"), event_key("8000207", "nx-12", "ar")],
+                        "obs": pd.to_datetime(["2026-11-24 22:30", "2026-11-24 23:20"]),
+                        "ct": pd.to_datetime(["2026-11-24 22:40", "2026-11-24 23:59"]), "ct_raw": None, "cs": None})
+    keys = pd.Series([event_key("8000086", "nx-12", "ar"), event_key("8000207", "nx-12", "ar")])
+    st = state_at(keys, pd.Series(pd.to_datetime(["2026-11-24 23:30"] * 2)), obs)
+    assert list(st.ct) == list(pd.to_datetime(["2026-11-24 22:40", "2026-11-24 23:59"]))
+    assert list(final_state(keys, obs).ct) == list(st.ct)
+    assert event_key("8000086", "nx-12", "dp") == "8000086|nx-12|dp"

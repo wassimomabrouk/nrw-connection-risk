@@ -257,7 +257,7 @@ def test_rows_that_cannot_be_scored(tmp_path, bundle):
 
 def fake_scores(minutes, status="ok"):
     n = len(minutes)
-    return pd.DataFrame({"stop_id_a": ["A"] * n, "stop_id_b": [f"B{i}" for i in range(n)], "status": status,
+    return pd.DataFrame({"eva": KOELN, "stop_id_a": ["A"] * n, "stop_id_b": [f"B{i}" for i in range(n)], "status": status,
                          "minutes_to_arrival": minutes, "pt_a": T("2026-09-24 08:12"), "p_model": 0.3})
 
 
@@ -427,3 +427,9 @@ def test_unreadable_models_folder_does_not_crash_the_service(tmp_path, monkeypat
     monkeypatch.setattr(api_mod, "latest_bundle", denied)
     r = TestClient(create_app(build_service(root))).get("/health")
     assert r.status_code == 503 and "PermissionError" in r.json()["last_error"]
+
+
+def test_prediction_log_keeps_one_stop_id_at_two_hubs_apart(tmp_path):
+    plog = PredictionLog(tmp_path, [30], max_late_min=5)
+    s = pd.concat([fake_scores([30.0]), fake_scores([30.0]).assign(eva="8000086")], ignore_index=True)
+    assert plog.add(s, T("2026-09-24 07:42")) == 2

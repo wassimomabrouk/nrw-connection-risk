@@ -27,7 +27,7 @@ COLUMNS = ["scored_at", "data_as_of", "model_id", "cutoff_min", "minutes_to_arri
 class PredictionLog:
     def __init__(self, root: Path, cutoffs: list[int], max_late_min: float):
         self.root, self.cutoffs, self.max_late = root, sorted(cutoffs), max_late_min
-        self.logged: dict[tuple[str, str, int], pd.Timestamp] = {}     # key -> planned arrival
+        self.logged: dict[tuple[str, str, str, int], pd.Timestamp] = {}   # (eva, a, b, cutoff) -> planned arrival
         self.buffer: list[pd.DataFrame] = []
 
     def restore(self, now: pd.Timestamp) -> int:
@@ -39,13 +39,13 @@ class PredictionLog:
                 continue
             for f in folder.glob("*.parquet"):
                 try:
-                    d = pd.read_parquet(f, columns=["stop_id_a", "stop_id_b", "cutoff_min", "pt_a"])
+                    d = pd.read_parquet(f, columns=["eva", "stop_id_a", "stop_id_b", "cutoff_min", "pt_a"])
                 except Exception:
                     continue
                 pt = d.pt_a.dt.tz_convert(None) if d.pt_a.dt.tz is not None else d.pt_a
-                for a, b, L, t in zip(d.stop_id_a, d.stop_id_b, d.cutoff_min, pt):
+                for e, a, b, L, t in zip(d.eva.astype(str), d.stop_id_a, d.stop_id_b, d.cutoff_min, pt):
                     if t > now - pd.Timedelta(hours=2):
-                        self.logged[(a, b, int(L))] = t
+                        self.logged[(e, a, b, int(L))] = t
         return len(self.logged)
 
     def select(self, scores: pd.DataFrame) -> pd.DataFrame:
@@ -55,7 +55,7 @@ class PredictionLog:
         for L in self.cutoffs:
             m = ok.minutes_to_arrival
             hit = ok[(m <= L) & (m > L - self.max_late)]
-            keys = list(zip(hit.stop_id_a, hit.stop_id_b, [L] * len(hit)))
+            keys = list(zip(hit.eva.astype(str), hit.stop_id_a, hit.stop_id_b, [L] * len(hit)))
             new = np.array([k not in self.logged for k in keys], dtype=bool)
             hit = hit.loc[new].assign(cutoff_min=L)
             for k, pt in zip((k for k, n in zip(keys, new) if n), hit.pt_a):

@@ -12,7 +12,7 @@ import pandas as pd
 
 from ..dataset.candidates import build_candidates
 from ..dataset.config import DatasetConfig
-from ..dataset.state import last_poll_at, state_at
+from ..dataset.state import event_key, last_poll_at, state_at
 from ..dataset.timeutil import is_ambiguous_local
 from ..features.columns import ALL_FEATURES
 from ..features.compute import compute_all
@@ -42,8 +42,8 @@ def candidate_rows(snap: LiveSnapshot, dcfg: DatasetConfig, min_ahead: float, ma
     if cands.empty:
         return cands
     t_cut = pd.Series(now, index=cands.index)
-    sa = state_at(cands.stop_id_a + "|ar", t_cut, snap.obs)
-    sb = state_at(cands.stop_id_b + "|dp", t_cut, snap.obs)
+    sa = state_at(event_key(cands.eva, cands.stop_id_a, "ar"), t_cut, snap.obs)
+    sb = state_at(event_key(cands.eva, cands.stop_id_b, "dp"), t_cut, snap.obs)
     d = cands.copy()
     d["t_cut"] = t_cut
     d["a_ct_cut"], d["a_cs_cut"], d["a_obs_cut"] = sa.ct, sa.cs, sa.obs

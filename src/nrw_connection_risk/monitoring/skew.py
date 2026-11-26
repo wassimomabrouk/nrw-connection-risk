@@ -18,7 +18,7 @@ import pandas as pd
 
 from ..dataset.config import DatasetConfig
 from ..dataset.load import load_window
-from ..dataset.state import state_at
+from ..dataset.state import event_key, state_at
 from ..dataset.timeutil import service_day_bounds
 from ..features.columns import ALL_FEATURES, CATEGORICAL
 from ..features.compute import compute_all
@@ -37,9 +37,10 @@ def _minutes(delta: pd.Series) -> pd.Series:
 def recompute(logged: pd.DataFrame, dataset: pd.DataFrame, day, parsed: Path, dcfg: DatasetConfig,
               fcfg: FeatureConfig) -> pd.DataFrame:
     """Offline features at each logged row's scoring time (rows the dataset knows)."""
-    planned = dataset.drop_duplicates(["stop_id_a", "stop_id_b"])[PLANNED]
-    rows = logged[["stop_id_a", "stop_id_b", "cutoff_min", "scored_at"]].merge(
-        planned, on=["stop_id_a", "stop_id_b"], how="inner").reset_index(drop=True)
+    planned = dataset.drop_duplicates(["eva", "stop_id_a", "stop_id_b"])[PLANNED].assign(eva=lambda d: d.eva.astype(str))
+    rows = logged[["eva", "stop_id_a", "stop_id_b", "cutoff_min", "scored_at"]].assign(
+        eva=lambda d: d.eva.astype(str)).merge(planned, on=["eva", "stop_id_a", "stop_id_b"],
+                                               how="inner").reset_index(drop=True)
     if rows.empty:
         return rows
     rows["t_cut"] = rows.scored_at
@@ -48,8 +49,8 @@ def recompute(logged: pd.DataFrame, dataset: pd.DataFrame, day, parsed: Path, dc
     hubs = list(dcfg.hubs)
     w = load_window(parsed, t_from, t_to, dcfg.min_parser_version, stations=fcfg.stations(hubs))
     ev, st = load_messages(parsed, t_from, t_to, hubs)
-    sa = state_at(rows.stop_id_a + "|ar", rows.t_cut, w.obs)
-    sb = state_at(rows.stop_id_b + "|dp", rows.t_cut, w.obs)
+    sa = state_at(event_key(rows.eva, rows.stop_id_a, "ar"), rows.t_cut, w.obs)
+    sb = state_at(event_key(rows.eva, rows.stop_id_b, "dp"), rows.t_cut, w.obs)
     a_pred, b_pred = sa.ct.fillna(rows.pt_a), sb.ct.fillna(rows.pt_b)
     rows["a_obs_cut"], rows["b_obs_cut"] = sa.obs, sb.obs
     rows["db_delay_a_min"] = _minutes(a_pred - rows.pt_a)
@@ -57,13 +58,14 @@ def recompute(logged: pd.DataFrame, dataset: pd.DataFrame, day, parsed: Path, dc
     rows["db_slack_min"] = _minutes(b_pred - a_pred)
     rows["b_cancel_known"] = sb.cs.eq("c")
     feats = compute_all(rows, w.plan, w.obs, ev, st, fcfg)
-    return pd.concat([rows[["stop_id_a", "stop_id_b", "cutoff_min"]], feats], axis=1)
+    return pd.concat([rows[["eva", "stop_id_a", "stop_id_b", "cutoff_min"]], feats], axis=1)
 
 
 def compare(live: pd.DataFrame, offline: pd.DataFrame, cols: list[str]) -> dict:
     """Per feature: share of rows with the same value (NaN equals NaN) and the mean
     absolute difference where they differ; overall share of fully identical rows."""
-    key = ["stop_id_a", "stop_id_b", "cutoff_min"]
+    key = ["eva", "stop_id_a", "stop_id_b", "cutoff_min"]
+    live, offline = live.assign(eva=live.eva.astype(str)), offline.assign(eva=offline.eva.astype(str))
     m = live[key + cols].merge(offline[key + cols], on=key, suffixes=("_live", "_offline"))
     if m.empty:
         return {"rows": 0}

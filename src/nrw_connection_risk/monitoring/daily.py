@@ -35,7 +35,7 @@ from .profile import drift, level
 from .skew import skew_check
 
 ROOT = Path(__file__).resolve().parents[3]
-KEY = ["stop_id_a", "stop_id_b", "cutoff_min"]
+KEY = ["eva", "stop_id_a", "stop_id_b", "cutoff_min"]      # a stop id is unique per station only
 TIME_COLS = ("scored_at", "data_as_of", "pt_a", "pt_b", "a_ct_cut", "b_ct_cut")
 
 
@@ -86,8 +86,8 @@ def load_predictions(root: Path, day: date, start_hour: int = 4) -> pd.DataFrame
         if c in df:
             df[c] = to_naive_utc(df[c])
     df = df[(df.pt_a >= t0) & (df.pt_a < t1)]
+    df["eva"], df["cutoff_min"] = df.eva.astype(str), df.cutoff_min.astype(int)
     df = df.sort_values("scored_at", kind="stable").drop_duplicates(KEY, keep="first")
-    df["cutoff_min"] = df.cutoff_min.astype(int)
     return df.reset_index(drop=True)
 
 
@@ -95,7 +95,7 @@ def outcomes(day: date, parsed: Path, dcfg: DatasetConfig, dataset: pd.DataFrame
     """Labels and exclusions exactly as in the training table (dataset builder)."""
     df = dataset if dataset is not None else build_dataset_day(day, parsed, dcfg)[0]
     df = df[KEY + ["label_fail", "fail_reason", "eligible", "exclusion_reason"]].copy()
-    df["cutoff_min"] = df.cutoff_min.astype(int)
+    df["eva"], df["cutoff_min"] = df.eva.astype(str), df.cutoff_min.astype(int)
     return df
 
 

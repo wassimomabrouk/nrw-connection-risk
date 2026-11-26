@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..dataset.state import state_at
+from ..dataset.state import event_key, state_at
 from .columns import ALL_FEATURES, GROUPS
 from .config import FeatureConfig
 
@@ -29,7 +29,7 @@ def delay_at(keys: pd.Series, times: pd.Series, planned: pd.Series, obs: pd.Data
 
 def trend(rows: pd.DataFrame, obs: pd.DataFrame) -> pd.DataFrame:
     """Change of DB's predicted delay over the last 15 and 30 minutes."""
-    key_a, key_b = rows.stop_id_a + "|ar", rows.stop_id_b + "|dp"
+    key_a, key_b = event_key(rows.eva, rows.stop_id_a, "ar"), event_key(rows.eva, rows.stop_id_b, "dp")
     out = pd.DataFrame(index=rows.index)
     out["trend_a_15"] = rows.db_delay_a_min - delay_at(key_a, rows.t_cut - 15 * MIN, rows.pt_a, obs)
     out["trend_a_30"] = rows.db_delay_a_min - delay_at(key_a, rows.t_cut - 30 * MIN, rows.pt_a, obs)
@@ -46,7 +46,8 @@ def freshness(rows: pd.DataFrame, obs: pd.DataFrame) -> pd.DataFrame:
     minute mark, live rows a few seconds after it, and both get the same age."""
     mark = rows.t_cut.dt.floor("min")
     out = pd.DataFrame(index=rows.index)
-    for col, key in (("age_a_min", rows.stop_id_a + "|ar"), ("age_b_min", rows.stop_id_b + "|dp")):
+    for col, key in (("age_a_min", event_key(rows.eva, rows.stop_id_a, "ar")),
+                     ("age_b_min", event_key(rows.eva, rows.stop_id_b, "dp"))):
         last = state_at(key, mark, obs).obs
         out[col] = _minutes(mark - last.dt.floor("min"))
     return out
@@ -63,16 +64,16 @@ def _count_seen(keys: pd.Series, times: pd.Series, first_seen: pd.DataFrame, key
 
 def messages(rows: pd.DataFrame, event_msgs: pd.DataFrame, stop_msgs: pd.DataFrame) -> pd.DataFrame:
     """Message counts seen up to the cutoff.
-    event_msgs: key ('stop_id|event'), type, code, obs (first time seen);
-    stop_msgs: stop_id, type, obs (first time seen)."""
-    key_a, key_b = rows.stop_id_a + "|ar", rows.stop_id_b + "|dp"
+    event_msgs: key ('eva|stop_id|event'), type, code, obs (first time seen);
+    stop_msgs: stop ('eva|stop_id'), type, obs (first time seen)."""
+    key_a, key_b = event_key(rows.eva, rows.stop_id_a, "ar"), event_key(rows.eva, rows.stop_id_b, "dp")
     out = pd.DataFrame(index=rows.index)
     for col, keys, typ in (("n_delay_codes_a", key_a, "d"), ("n_quality_a", key_a, "q"),
                            ("n_delay_codes_b", key_b, "d")):
         out[col] = _count_seen(keys, rows.t_cut, event_msgs[event_msgs.type == typ], "key")
-    for col, stops, typ in (("h_notice_a", rows.stop_id_a, "h"), ("h_notice_b", rows.stop_id_b, "h"),
-                            ("c_notice_a", rows.stop_id_a, "c")):
-        out[col] = (_count_seen(stops, rows.t_cut, stop_msgs[stop_msgs.type == typ], "stop_id") > 0).astype(int)
+    stop_a, stop_b = rows.eva + "|" + rows.stop_id_a, rows.eva + "|" + rows.stop_id_b
+    for col, stops, typ in (("h_notice_a", stop_a, "h"), ("h_notice_b", stop_b, "h"), ("c_notice_a", stop_a, "c")):
+        out[col] = (_count_seen(stops, rows.t_cut, stop_msgs[stop_msgs.type == typ], "stop") > 0).astype(int)
     return out
 
 
@@ -86,7 +87,7 @@ def hub_state(plan: pd.DataFrame, obs: pd.DataFrame, g_from: pd.Timestamp, g_to:
              pd.DataFrame(columns=["eva", "g", "line", "line_recent_delay_a"]))
     if len(grid) == 0 or plan.empty:
         return empty
-    ev = plan.assign(key=plan.stop_id + "|" + plan.event).sort_values("pt", kind="stable").reset_index(drop=True)
+    ev = plan.assign(key=event_key(plan.eva, plan.stop_id, plan.event)).sort_values("pt", kind="stable").reset_index(drop=True)
     back, ahead = np.timedelta64(max(cfg.line_lookback_min, cfg.window_min), "m"), np.timedelta64(cfg.window_min, "m")
     qs = []
     for _, E in ev.groupby("eva"):
