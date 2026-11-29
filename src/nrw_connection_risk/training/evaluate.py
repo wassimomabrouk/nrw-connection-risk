@@ -171,6 +171,13 @@ def decision_layer(pred: pd.DataFrame, cfg: TrainingConfig, model: str, fixed: d
     return out
 
 
+def missing_days(cfg: TrainingConfig, have: set[date]) -> list[date]:
+    """Days from the first fit day to the end of the test period that are not built."""
+    s = cfg.splits
+    first = cfg.first_fit_day or s.train[0]
+    return [d.date() for d in pd.date_range(first, s.test[1]) if d.date() not in have]
+
+
 def decision_for_test(cfg: TrainingConfig) -> tuple[str | None, dict | None]:
     """The model and thresholds the test uses: fixed on validation (`[decision]` in
     config/training.toml), never chosen on the test days. Refuses to run without them when the
@@ -218,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--calibration", choices=("none", "platt", "isotonic"))
     ap.add_argument("--cutoff-mode", choices=("separate", "feature"))
     ap.add_argument("--final", action="store_true", help="required for --mode test")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="test: run although days of the fit or test period are not built (recorded)")
     ap.add_argument("--rerun-reason")
     ap.add_argument("--test-log", type=Path, default=ROOT / "reports" / "test_log.jsonl")
     args = ap.parse_args(argv)
@@ -241,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     s = cfg.splits
     train, val = days_in("train", avail, s), days_in("validation", avail, s)
     unlocked: frozenset[str] = frozenset()
+    pre_warnings: list[str] = []
     if cfg.first_fit_day:
         train = [d for d in train if d >= cfg.first_fit_day]
     if args.mode == "cv":
@@ -259,6 +269,13 @@ def main(argv: list[str] | None = None) -> int:
         unlocked = frozenset({"test"})
         if not test:
             raise SystemExit("no built days in the test period")
+        missing = missing_days(cfg, set(avail))
+        if missing:
+            msg = f"days not built: {', '.join(map(str, missing))}"
+            if not args.allow_missing:
+                raise SystemExit(f"The test needs every day from the first fit day to the end of the test period "
+                                 f"({msg}). Build them, or run with --allow-missing (recorded in the report).")
+            pre_warnings.append(f"Test run with missing {msg}.")
         folds = [(train + val, test)]
     all_days = sorted({d for f, e in folds for d in f + e})
     rows = load_rows(features_root, all_days, s, unlocked)
@@ -281,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
            for m in (cfg.headline_baseline, selected) if m in cfg.run}
 
     eval_days = sorted({d for _, e in folds for d in e})
-    warnings = []
+    warnings = list(pre_warnings)
     if len(eval_days) < cfg.min_days_for_ci:
         warnings.append(f"Only {len(eval_days)} evaluation day(s): intervals from resampling days are "
                         f"unreliable below {cfg.min_days_for_ci} days.")

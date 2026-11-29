@@ -31,7 +31,7 @@ From the first collected day (2026-09-24; re-estimated on the full training peri
 | Upstream feeder stations as features (e07), same pre-registered rule | done: kept (+0.7% log loss at 30 min), against the expectation written before the run |
 | Tuning (e08): training window and learner settings, rule committed before the run | done: nothing changed; shorter training windows were worse, against the expectation written before the run |
 | Choices on validation (9 to 22 November): calibration, cutoff mode, lr or gbm, decision threshold | done: gbm unchanged, +4.4% log loss vs DB's calibrated prognosis (B3) at 30 min on 14 of 14 days; thresholds fixed for the test ([report](reports/validation.md)) |
-| Locked test (23 November to 12 December), evaluated once | December |
+| Locked test (23 November to 12 December), evaluated once: offline, and the live service over the same days | protocol and expected result committed before the test (DESIGN.md section 6); run from 14 December |
 | Robustness after the timetable change of 13 December | December |
 
 ## How it works

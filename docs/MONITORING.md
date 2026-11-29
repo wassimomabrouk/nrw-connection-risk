@@ -36,8 +36,17 @@ python -m nrw_connection_risk.monitoring.daily --day 2026-10-01   # one day (aga
 
 A day is finished once its data reaches 6 hours past its end (04:00 local the next morning). Reports are written to `data/monitoring/` on the server. Days without predictions are skipped; days whose outcomes cannot be built yet are recorded with the reason (`no_outcomes`).
 
+## The live result over a period (locked test)
+
+```
+.venv/bin/python -m nrw_connection_risk.monitoring.period --from 2026-11-23 --to 2026-12-12 --final
+```
+
+Pools the evaluated live predictions of the days in the period from `data/monitoring/joined` and compares the deployed model with B3 per cutoff, with 95% intervals from resampling whole days, the days on which the model is better, the decision layer at the thresholds fixed on validation (`[decision]` in `config/training.toml`), and gains per hub and per day with each day's coverage. For the test period it is the second blind result next to the offline test (DESIGN.md section 6), so it prints nothing but the path of its report (`reports/test_live.md` and `.json`), needs `--final`, and logs every run in `reports/test_live_log.jsonl`; a second run needs `--rerun-reason`. It refuses days without a monitoring report unless `--allow-missing` (recorded) and lists days with live coverage below 95%.
+
 ## Reading the results honestly
 
 - Until November the API serves a stand-in model fitted on a few days, so live figures describe the system, not the final model.
+- During the test period (23 November to 12 December) the daily checks read operations only (coverage, skew, health); the performance figures of these days are read once, by `monitoring.period`.
 - Live monitoring does not replace the locked test (DESIGN.md section 6). It checks that the deployed model behaves as evaluated offline and warns early when the data changes, for example at the timetable change on 13 December.
 - The first days after a deployment can be incomplete: a day is only fully covered if the API ran for the whole day.

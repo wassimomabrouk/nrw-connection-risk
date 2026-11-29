@@ -68,7 +68,15 @@ def write_report(path: Path, info: dict, table: pd.DataFrame, comp: pd.DataFrame
                     "Brier", "recall at DB-rule precision"], rows), ""]
     out += ["Gain = relative reduction of log loss (positive = better than the baseline). Intervals: "
             f"{cfg.bootstrap_n} resamples of whole service days ({cfg.bootstrap_n_auc} for AUC).", ""]
-    if info.get("selected_model"):
+    if len(days) and base in days:
+        better = [f"{NAMES[m]} {int((days[m] < days[base]).sum())} of {len(days)}" for m in cfg.run
+                  if m not in ("B2", base) and m in days]
+        out += [f"Days on which a model's log loss at {L} min is lower than {NAMES.get(base, base)}'s: "
+                + ", ".join(better) + ".", ""]
+    if info.get("selected_model") and info["mode"] == "test":
+        out += [f"Model fixed on validation (`[decision]` in config/training.toml, "
+                f"{cfg.decision.get('from_run', '?')}): **{NAMES[info['selected_model']]}**", ""]
+    elif info.get("selected_model"):
         out += [f"Selected by validation rule (best log loss at {L} min, simpler model within "
                 f"{100 * cfg.selection_tie:.0f}%): **{NAMES[info['selected_model']]}**", ""]
 

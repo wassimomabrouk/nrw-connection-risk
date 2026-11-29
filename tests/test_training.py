@@ -242,6 +242,10 @@ def test_test_mode_is_locked_and_logged(tmp_path):
     with pytest.raises(SystemExit, match="locked"):
         main(base + ["--mode", "test"])
     assert main(base + ["--mode", "validate"]) == 0
+    with pytest.raises(SystemExit, match="needs every day"):            # only a few days are built here
+        main(base + ["--mode", "test", "--final"])
+    assert not log.exists()
+    base += ["--allow-missing"]
     assert main(base + ["--mode", "test", "--final"]) == 0
     entry = json.loads(log.read_text().splitlines()[0])
     assert entry["previous_runs"] == 0
@@ -250,7 +254,9 @@ def test_test_mode_is_locked_and_logged(tmp_path):
     assert main(base + ["--mode", "test", "--final", "--rerun-reason", "bug in metric fixed"]) == 0
     assert json.loads(log.read_text().splitlines()[1])["rerun_reason"] == "bug in metric fixed"
     runs = {json.loads((d / "run.json").read_text())["mode"]: d for d in (tmp_path / "runs").iterdir()}
-    folds = json.loads((runs["test"] / "run.json").read_text())["folds"][0]
+    test_info = json.loads((runs["test"] / "run.json").read_text())
+    assert any("Test run with missing days not built" in w for w in test_info["warnings"])
+    folds = test_info["folds"][0]
     assert folds["fit"] == ["2026-11-06", "2026-11-07", "2026-11-20", "2026-11-21"]
     assert folds["evaluate"] == ["2026-11-23"]
 
@@ -270,7 +276,7 @@ def test_test_mode_uses_the_model_and_thresholds_fixed_on_validation(tmp_path):
     none = tmp_path / "none.toml"
     none.write_text(text[:text.index("[decision]")] + text[text.index("[lr]"):], encoding="utf-8")
     base = ["--features", str(feats), "--out", str(tmp_path / "runs"), "--test-log", str(tmp_path / "log.jsonl"),
-            "--mode", "test", "--final", "--models", "B2", "B3", "lr", "gbm"]
+            "--mode", "test", "--final", "--allow-missing", "--models", "B2", "B3", "lr", "gbm"]
     with pytest.raises(SystemExit, match=r"set \[decision\]"):
         main(base + ["--config", str(none)])
     with pytest.raises(SystemExit, match="include it in --models"):
@@ -289,4 +295,6 @@ def test_test_mode_uses_the_model_and_thresholds_fixed_on_validation(tmp_path):
     y = g.label_fail.astype(int).to_numpy()
     assert d["model_at_threshold"]["recall"] == pytest.approx(((g.p_lr >= 0.9) & (y == 1)).sum() / y.sum())
     assert d["baseline"]["at_threshold"]["recall"] == pytest.approx(((g.p_B3 >= 0.05) & (y == 1)).sum() / y.sum())
-    assert "Thresholds: fixed on validation" in (run / "report.md").read_text(encoding="utf-8")
+    report = (run / "report.md").read_text(encoding="utf-8")
+    assert "Thresholds: fixed on validation" in report and "Model fixed on validation" in report
+    assert "Days on which a model's log loss at 30 min is lower than B3 DB (GBM)'s: " in report
