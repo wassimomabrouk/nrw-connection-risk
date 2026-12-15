@@ -6,7 +6,7 @@
 
 At five NRW rail hubs (Köln Hbf, Düsseldorf Hbf, Duisburg Hbf, Essen Hbf, Aachen Hbf), the project predicts for every plausible transfer whether it will fail, 60, 30 and 10 minutes before the arriving train is due, from data collected live from the DB Timetables API. The benchmark is DB's own prognosis turned into a probability (B3), so the model only counts as useful if it adds information DB does not already use.
 
-**Status: work in progress.** The system runs end to end in production: data collection, a live prediction API and daily monitoring. The model is selected on validation data in November and evaluated once on a locked test period in December; until then the API serves a stand-in model and no performance claim is made.
+**Status: locked test done (15 December 2026); robustness after the timetable change in progress.** The system runs end to end in production: data collection, a live prediction API and daily monitoring. The model was selected on validation data in November and evaluated once on a locked test period, with the protocol and the expected result committed before the test.
 
 ## The problem in numbers
 
@@ -17,6 +17,19 @@ From the first collected day (2026-09-24; re-estimated on the full training peri
 - DB's prognosis is strong but incomplete. When DB's numbers imply a missed connection 30 minutes ahead, it is right 84% of the time, but it flags only **57% of the connections that actually fail** (39% at 60 minutes).
 - A first exploration locates the missing information in the **network state** (delays of other trains on the same line and at the hub), not in the train's own delay trend.
 
+## Result
+
+On the locked test period (23 November to 12 December 2026, 20 days, 2.3 million predictions), evaluated once with the model and decision thresholds fixed on validation:
+
+| 30 minutes before arrival | Offline (final model) | Live service (deployed model) |
+|---|---|---|
+| Log loss against B3, DB's prognosis as a probability | **+5.7%** (95% interval +5.1% to +6.3%) | **+5.2%** (+4.5% to +5.8%) |
+| Days better than B3 | 20 of 20 | 20 of 20 |
+| AUC against B3 | +0.022 (0.888 against 0.866) | +0.020 |
+| Failing connections flagged at DB's precision (about 84%) | 57.6% against DB's 55.2% | 57.5% against 55.3% |
+
+The gain is about the same at 60 and 10 minutes and positive at every hub (+4.6% to +8.3%) and for every train type. It came out above the range expected before the run (+3% to +5% offline, +3% to +4.5% live), as recorded in [DESIGN.md](DESIGN.md) section 6. At DB's own precision the model flags only slightly more failing connections than DB's rule: its advantage lies in better probabilities rather than in many more alarms.
+
 ## Status
 
 | Stage | Status |
@@ -25,14 +38,14 @@ From the first collected day (2026-09-24; re-estimated on the full training peri
 | Data collector (Oracle Cloud, systemd, daily off-site backup) | running since 2026-09-24 |
 | Design: prediction unit, label, baselines, metrics, time-based splits ([DESIGN.md](DESIGN.md)) | decided, pre-registered |
 | Dataset builder, point-in-time features with leakage tests, training and evaluation pipeline | done |
-| Live prediction API (FastAPI, Docker, CI) | running, stand-in model |
+| Live prediction API (FastAPI, Docker, CI) | running; since 11 November the validated model (gbm, fit on the training days) |
 | Daily live monitoring and dashboard (outcomes, drift, training/serving skew) | running |
 | Feature selection (e06), rule committed before the data existed | done: DB prognosis, hub state, freshness, context; trend and messages dropped |
 | Upstream feeder stations as features (e07), same pre-registered rule | done: kept (+0.7% log loss at 30 min), against the expectation written before the run |
 | Tuning (e08): training window and learner settings, rule committed before the run | done: nothing changed; shorter training windows were worse, against the expectation written before the run |
 | Choices on validation (9 to 22 November): calibration, cutoff mode, lr or gbm, decision threshold | done: gbm unchanged, +4.4% log loss vs DB's calibrated prognosis (B3) at 30 min on 14 of 14 days; thresholds fixed for the test ([report](reports/validation.md)) |
-| Locked test (23 November to 12 December), evaluated once: offline, and the live service over the same days | protocol and expected result committed before the test (DESIGN.md section 6); run from 14 December |
-| Robustness after the timetable change of 13 December | December |
+| Locked test (23 November to 12 December), evaluated once: offline, and the live service over the same days | done: gbm +5.7% log loss vs B3 at 30 min (interval +5.1% to +6.3%), better on 20 of 20 days; live service +5.2% ([offline](reports/test.md), [live](reports/test_live.md), DESIGN.md section 6) |
+| Robustness after the timetable change of 13 December | protocol to be committed before its days are evaluated |
 
 ## How it works
 

@@ -46,7 +46,7 @@ Pools the evaluated live predictions of the days in the period from `data/monito
 
 ## Reading the results honestly
 
-- Until November the API serves a stand-in model fitted on a few days, so live figures describe the system, not the final model.
+- Until 11 November the API served a stand-in model fitted on fewer days, so live figures of that time describe the system, not the final model. Since then it serves 20261111-035338-gbm, fit on the training days, the model kept by validation; its live result over the test period is `reports/test_live.md`.
 - During the test period (23 November to 12 December) the daily checks read operations only (coverage, skew, health); the performance figures of these days are read once, by `monitoring.period`.
 - Live monitoring does not replace the locked test (DESIGN.md section 6). It checks that the deployed model behaves as evaluated offline and warns early when the data changes, for example at the timetable change on 13 December.
 - The first days after a deployment can be incomplete: a day is only fully covered if the API ran for the whole day.
