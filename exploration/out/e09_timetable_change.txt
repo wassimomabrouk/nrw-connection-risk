@@ -1,0 +1,166 @@
+== 1 per day (candidates at the 30-minute mark)
+           weekday  candidates  arrivals  departures  per_arrival
+day
+2026-12-06     Sun       30468      2944        2910        10.35
+2026-12-07     Mon       41578      3603        3513        11.54
+2026-12-08     Tue       38964      3387        3475        11.50
+2026-12-09     Wed       37281      3284        3434        11.35
+2026-12-10     Thu       38075      3306        3411        11.52
+2026-12-11     Fri       38027      3343        3470        11.38
+2026-12-12     Sat       34174      3265        3252        10.47
+2026-12-13     Sun       39037      3356        3370        11.63
+2026-12-14     Mon       53274      4092        4115        13.02
+2026-12-15     Tue       53386      4103        4118        13.01
+2026-12-16     Wed       53278      4086        4125        13.04
+2026-12-17     Thu       51847      3947        4042        13.14
+2026-12-18     Fri       54378      4181        4219        13.01
+2026-12-19     Sat       43939      3712        3788        11.84
+
+== 2 per hub, mean per day: candidates
+period           before    after  change   pct
+hub
+Düsseldorf Hbf  10872.0  15914.0  5043.0  46.0
+Köln Hbf        11984.0  16664.0  4681.0  39.0
+Duisburg Hbf     4935.0   6523.0  1588.0  32.0
+Essen Hbf        7914.0   9484.0  1570.0  20.0
+Aachen Hbf       1234.0   1291.0    58.0   5.0
+
+== 2b per hub, mean per day: distinct arrivals A
+period          before   after  change   pct
+hub
+Köln Hbf         988.0  1176.0   189.0  19.0
+Düsseldorf Hbf   813.0  1001.0   187.0  23.0
+Duisburg Hbf     563.0   687.0   124.0  22.0
+Essen Hbf        665.0   782.0   117.0  18.0
+Aachen Hbf       275.0   279.0     4.0   1.0
+
+== 2c per hub, mean per day: distinct departures B
+period          before   after  change   pct
+hub
+Köln Hbf         930.0  1149.0   219.0  24.0
+Düsseldorf Hbf   855.0  1045.0   190.0  22.0
+Duisburg Hbf     551.0   683.0   131.0  24.0
+Essen Hbf        731.0   800.0    69.0   9.0
+Aachen Hbf       285.0   292.0     6.0   2.0
+
+== 3 train types A -> B, mean candidates per day
+period                       before    after  change   pct
+segment_a     segment_b
+regional      regional       7557.0  10794.0  3237.0  43.0
+S-Bahn        regional       7082.0   9372.0  2290.0  32.0
+regional      S-Bahn         5378.0   7513.0  2134.0  40.0
+              long-distance  4090.0   5452.0  1362.0  33.0
+S-Bahn        S-Bahn         3118.0   4234.0  1116.0  36.0
+long-distance regional       3500.0   4558.0  1058.0  30.0
+              S-Bahn         2307.0   3051.0   744.0  32.0
+S-Bahn        long-distance  2997.0   3738.0   740.0  25.0
+long-distance long-distance   908.0   1165.0   257.0  28.0
+
+== 4 planned slack, mean candidates per day
+period  before    after  change   pct
+slack
+4-9     9409.0  12594.0  3185.0  34.0
+15-19   7229.0  10081.0  2852.0  39.0
+10-14   7165.0   9799.0  2635.0  37.0
+20-24   6754.0   9111.0  2358.0  35.0
+25-30   6382.0   8292.0  1910.0  30.0
+
+== 5 arrivals per day by hub and line, 25 largest changes
+period                   before  after  change      pct
+hub            line_a
+Düsseldorf Hbf S1          47.0  100.0    52.0    110.0
+Duisburg Hbf   RE2          0.0   39.0    39.0  27300.0
+               VIA RE3      1.0   37.0    37.0   5120.0
+               ERB RE3     36.0    0.0   -36.0   -100.0
+Köln Hbf       NX RE6       3.0   39.0    36.0   1200.0
+Düsseldorf Hbf S11         68.0   98.0    30.0     44.0
+Köln Hbf       RB25        37.0   66.0    30.0     81.0
+Essen Hbf      ICE         90.0  118.0    28.0     31.0
+Düsseldorf Hbf RE13         4.0   31.0    28.0    780.0
+               ERB RE13    24.0    0.0   -24.0   -100.0
+Essen Hbf      S3          56.0   77.0    21.0     37.0
+               RE2         20.0   40.0    20.0    104.0
+Köln Hbf       ICE        107.0  127.0    20.0     19.0
+Düsseldorf Hbf RE2          0.0   19.0    19.0  13500.0
+               ERB RE3     19.0    0.0   -19.0   -100.0
+               VIA RE3      0.0   19.0    19.0   4367.0
+Köln Hbf       S11         92.0  110.0    18.0     20.0
+Duisburg Hbf   RRB RE44     1.0   19.0    18.0   2500.0
+Köln Hbf       NX RE7      16.0   33.0    17.0    112.0
+Düsseldorf Hbf RE47         0.0   17.0    17.0      NaN
+Duisburg Hbf   ICE        126.0  143.0    17.0     14.0
+Düsseldorf Hbf S8          85.0  101.0    16.0     19.0
+               NX RE11      1.0   16.0    15.0   1471.0
+Essen Hbf      RE42        37.0   51.0    14.0     39.0
+               RB33        13.0   27.0    14.0    110.0
+
+== 5b departures per day by hub and line, 25 largest changes
+period                   before  after  change     pct
+hub            line_b
+Düsseldorf Hbf S1          50.0  106.0    57.0   114.0
+Duisburg Hbf   VIA RE3      1.0   39.0    39.0  6800.0
+Köln Hbf       RB25        37.0   73.0    36.0    97.0
+               NX RE6       6.0   41.0    35.0   588.0
+Duisburg Hbf   RE2          0.0   34.0    34.0     NaN
+               ERB RE3     32.0    0.0   -32.0  -100.0
+Düsseldorf Hbf RE13         4.0   33.0    29.0   736.0
+               ERB RE13    26.0    0.0   -26.0  -100.0
+Duisburg Hbf   ICE        114.0  141.0    26.0    23.0
+Köln Hbf       ICE        113.0  138.0    25.0    22.0
+Düsseldorf Hbf S11         81.0  102.0    21.0    26.0
+               VIA RE3      1.0   21.0    21.0  3600.0
+               ERB RE3     20.0    0.0   -20.0  -100.0
+               RE2          0.0   20.0    20.0     NaN
+Essen Hbf      RE2         20.0   39.0    20.0    99.0
+Duisburg Hbf   RRB RE44    10.0   29.0    19.0   203.0
+Köln Hbf       RE8         20.0   38.0    18.0    89.0
+               NX RE7      20.0   37.0    17.0    88.0
+               RB27        23.0   40.0    17.0    76.0
+Düsseldorf Hbf RE47         0.0   17.0    17.0     NaN
+Essen Hbf      ICE        108.0  124.0    16.0    15.0
+Düsseldorf Hbf NX RE11      1.0   17.0    16.0  1557.0
+               S8          90.0  105.0    15.0    17.0
+Duisburg Hbf   NX RE11     18.0   33.0    15.0    87.0
+Köln Hbf       NX RB48     54.0   69.0    15.0    27.0
+
+== 6 one train under two stop ids? (same hub, train and planned minute)
+arrivals {'before': '10.4 %', 'after': '7.8 %'}
+departures {'before': '10.8 %', 'after': '7.8 %'}
+
+== 7 candidates after the change: was it there before?
+line A at this hub: 99.2 % of the candidates after existed before; 97.6 % of those before still exist
+line B at this hub: 98.1 % of the candidates after existed before; 97.1 % of those before still exist
+line pair A, B at this hub: 94.5 % of the candidates after existed before; 94.4 % of those before still exist
+
+== 8 share of candidates with a value, per input (availability only)
+period                 before  after
+age_a_min                98.6   99.1
+age_b_min                76.5   81.0
+line_recent_delay_a      78.9   80.1
+corridor_delay_a         63.3   62.1
+corridor_line_delay_a    55.0   55.1
+corridor_delay_b         46.2   49.2
+hub_mean_delay          100.0  100.0
+
+== 9 planned timetable and candidate rules, same weekday before and after
+                Mon 07  Mon 14  Sun 06  Sun 13
+window           71712   90262   48727   59825
+T1 bus           69573   89700   47168   59444
+T2 same trip     69264   89274   46904   59078
+T3 transition    69264   89274   46904   59078
+T4 wings         69262   89274   46902   59076
+T5 backtrack     53566   69411   36448   46254
+T6 redundant     50636   65706   34788   44198
+T7 first reach   42441   55432   31457   40216
+   day event  trains  regional  S-Bahn  long-distance  Bus  stations_mean  no_path  same_train_twice
+Mon 07    ar    3806      1808    1281            618   99           10.9        0                 0
+Mon 07    dp    3817      1811    1286            621   99           10.8        0                 0
+Mon 14    ar    4286      2160    1393            716   17           11.8        0                 0
+Mon 14    dp    4308      2164    1402            722   20           11.7        0                 0
+Sun 06    ar    3143      1473     989            604   77           10.8        0                 0
+Sun 06    dp    3140      1476     984            608   72           10.8        0                 0
+Sun 13    ar    3491      1757    1027            697   10           11.7        0                 0
+Sun 13    dp    3489      1757    1020            701   11           11.7        0                 0
+
+== 10 skew on 17 Dec: inputs that differ
+n_quality_a {'equal_share': 0.99923, 'mean_abs_diff_where_different': 2.0} not a model input

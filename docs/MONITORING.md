@@ -44,9 +44,15 @@ A day is finished once its data reaches 6 hours past its end (04:00 local the ne
 
 Pools the evaluated live predictions of the days in the period from `data/monitoring/joined` and compares the deployed model with B3 per cutoff, with 95% intervals from resampling whole days, the days on which the model is better, the decision layer at the thresholds fixed on validation (`[decision]` in `config/training.toml`), and gains per hub and per day with each day's coverage. For the test period it is the second blind result next to the offline test (DESIGN.md section 6), so it prints nothing but the path of its report (`reports/test_live.md` and `.json`), needs `--final`, and logs every run in `reports/test_live_log.jsonl`; a second run needs `--rerun-reason`. It refuses days without a monitoring report unless `--allow-missing` (recorded) and lists days with live coverage below 95%.
 
+For the weeks after the timetable change (DESIGN.md section 6), once from 17 January 2027 on:
+
+```
+.venv/bin/python -m nrw_connection_risk.monitoring.period --from 2026-12-13 --to 2027-01-16 --out reports/robustness_live.md --log reports/robustness_live_log.jsonl --final
+```
+
 ## Reading the results honestly
 
 - Until 11 November the API served a stand-in model fitted on fewer days, so live figures of that time describe the system, not the final model. Since then it serves 20261111-035338-gbm, fit on the training days, the model kept by validation; its live result over the test period is `reports/test_live.md`.
-- During the test period (23 November to 12 December) the daily checks read operations only (coverage, skew, health); the performance figures of these days are read once, by `monitoring.period`.
+- During the test period (23 November to 12 December) the daily checks read operations only (coverage, skew, health); the performance figures of these days are read once, by `monitoring.period`. The same holds for the robustness period, 13 December to 16 January.
 - Live monitoring does not replace the locked test (DESIGN.md section 6). It checks that the deployed model behaves as evaluated offline and warns early when the data changes, for example at the timetable change on 13 December.
 - The first days after a deployment can be incomplete: a day is only fully covered if the API ran for the whole day.

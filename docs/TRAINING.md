@@ -68,6 +68,14 @@ Result (run of 2026-11-24, `reports/validation.md`, DESIGN.md section 4): gbm an
 
 How models are fit, set in `config/training.toml`: `first_fit_day` (models only use days from then, here the first day with feeder data), `[fit_window]` (days of history per model, 0 = all), `[b3]` (B3's own gradient-boosting settings, empty = the same as `[gbm]`), and `[calibration_by_model]` / `[cutoff_mode_by_model]` (a model's own calibration and cutoff mode where validation chose differently from `[models]`; `--calibration` and `--cutoff-mode` on the command line apply to every model). Evaluation, the fit command and the live bundle all follow them; the model card records the days each model was fit on.
 
+## Robustness after the timetable change (phase 12)
+
+```
+python -m nrw_connection_risk.training.robustness --final --test-run runs/<run>-test
+```
+
+Runs the plan of `config/robustness.toml` (DESIGN.md section 6) once every day from `first_fit_day` to 16 January 2027 is built, dataset and features: the frozen model of the locked test against B3 over the five weeks after the change, with the verdict fixed in the plan; slices by phase, week, hub, train type and line pair; and weekly refits against the frozen model by a rule. `--test-run` checks that the frozen models reproduce the test's predictions. It is the only training command that reads days from 13 December. Like the test it needs `--final`, refuses missing days (`--allow-missing` is recorded) and logs every run (`reports/robustness_log.jsonl`); a second run needs `--rerun-reason`. Writes `runs/<timestamp>-robustness/` (`report.md`, `result.json`, `predictions.parquet`) and `reports/robustness.md`.
+
 ## Output: `runs/<timestamp>-<mode>/`
 
 | File | Content |

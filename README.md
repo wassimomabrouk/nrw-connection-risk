@@ -6,7 +6,7 @@
 
 At five NRW rail hubs (Köln Hbf, Düsseldorf Hbf, Duisburg Hbf, Essen Hbf, Aachen Hbf), the project predicts for every plausible transfer whether it will fail, 60, 30 and 10 minutes before the arriving train is due, from data collected live from the DB Timetables API. The benchmark is DB's own prognosis turned into a probability (B3), so the model only counts as useful if it adds information DB does not already use.
 
-**Status: locked test done (15 December 2026); robustness after the timetable change in progress.** The system runs end to end in production: data collection, a live prediction API and daily monitoring. The model was selected on validation data in November and evaluated once on a locked test period, with the protocol and the expected result committed before the test.
+**Status: locked test done (15 December 2026); robustness after the timetable change pre-registered, runs from 18 January 2027.** The system runs end to end in production: data collection, a live prediction API and daily monitoring. The model was selected on validation data in November and evaluated once on a locked test period, with the protocol and the expected result committed before the test.
 
 ## The problem in numbers
 
@@ -45,7 +45,7 @@ The gain is about the same at 60 and 10 minutes and positive at every hub (+4.6%
 | Tuning (e08): training window and learner settings, rule committed before the run | done: nothing changed; shorter training windows were worse, against the expectation written before the run |
 | Choices on validation (9 to 22 November): calibration, cutoff mode, lr or gbm, decision threshold | done: gbm unchanged, +4.4% log loss vs DB's calibrated prognosis (B3) at 30 min on 14 of 14 days; thresholds fixed for the test ([report](reports/validation.md)) |
 | Locked test (23 November to 12 December), evaluated once: offline, and the live service over the same days | done: gbm +5.7% log loss vs B3 at 30 min (interval +5.1% to +6.3%), better on 20 of 20 days; live service +5.2% ([offline](reports/test.md), [live](reports/test_live.md), DESIGN.md section 6) |
-| Robustness after the timetable change of 13 December | protocol to be committed before its days are evaluated |
+| Robustness after the timetable change of 13 December | protocol and expected result committed before its days are evaluated (DESIGN.md section 6): 13 December to 16 January, frozen model against B3, value of weekly retraining, live service |
 
 ## How it works
 
@@ -97,6 +97,7 @@ config/features.toml             feature groups in use, hub-state settings, holi
 config/training.toml             splits, models, calibration, evaluation settings
 config/feature_selection.toml    pre-registered rule and window of the feature selection (e06)
 config/feature_selection_e07.toml  the same rule for the feeder group (e07)
+config/robustness.toml           pre-registered plan for the weeks after the timetable change
 config/serving.toml              live service: data paths, scoring interval, prediction log
 config/monitoring.toml           daily evaluation of the live predictions, drift thresholds
 src/nrw_connection_risk/
@@ -112,7 +113,7 @@ deploy/                          systemd units for the collector, the daily back
 Dockerfile, compose.yml          container for the API
 .github/workflows/ci.yml         tests on Python 3.11 and 3.14, image build and smoke test
 docs/                            operations runbook, dataset card, feature card, training and evaluation, serving, monitoring
-exploration/                     explorations e01 to e07 and their reports (overview: exploration/README.md)
+exploration/                     explorations e01 to e09 and their reports (overview: exploration/README.md)
 section0/                        feasibility scripts on the historical dataset
 ```
 

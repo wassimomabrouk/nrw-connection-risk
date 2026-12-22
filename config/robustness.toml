@@ -1,0 +1,35 @@
+# Robustness after the timetable change of 13 December 2026 (phase 12): the plan, written and
+# committed before any of its days was evaluated (DESIGN.md section 6).
+# Run: python -m nrw_connection_risk.training.robustness --final
+
+[output]
+name = "robustness"
+report = "reports/robustness.md"          # copy of the report kept in git
+
+[period]                                  # five whole weeks, Sunday to Saturday
+first = "2026-12-13"
+last = "2027-01-16"
+
+[phases]                                  # reported separately; NRW school holidays 23 December to 6 January
+"before the school holidays" = ["2026-12-13", "2026-12-22"]
+"Christmas holidays" = ["2026-12-23", "2027-01-06"]
+"after the holidays" = ["2027-01-07", "2027-01-16"]
+
+[frozen]                                  # primary: the final model of the locked test, not refit
+last_fit_day = "2026-11-22"
+
+[verdict]                                 # "holds": interval above 0 and at least this share of the test's gain
+test_gain = 0.0571                        # locked test, gbm against B3 at 30 minutes (reports/test.md)
+min_share = 0.5
+
+[retraining]                              # secondary: would retraining have paid off?
+old_timetable_last_fit_day = "2026-12-12" # more data, but none of the new timetable
+first_week = "2026-12-20"                 # weekly refits, evaluated from the second week on
+label_gap_days = 2                        # a refit for the week from Sunday S uses days up to S - 2 (Friday):
+                                          # Saturday is only complete on Sunday at 10:00
+
+[rule]                                    # weekly refits replace the frozen model only if (gbm, weeks 2 to 5):
+primary_cutoff = 30
+min_gain = 0.005                          # gain at 30 min >= max(0.5%, 2 x the change from refitting with another
+noise_multiple = 2.0                      # seed), 95% interval above 0,
+max_loss_other = 0.002                    # and not worse at 60 and 10 min by more than max(0.2%, 2 x their noise)
