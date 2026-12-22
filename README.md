@@ -2,50 +2,46 @@
 
 [![CI](https://github.com/wassimomabrouk/nrw-connection-risk/actions/workflows/ci.yml/badge.svg)](https://github.com/wassimomabrouk/nrw-connection-risk/actions/workflows/ci.yml)
 
-**Can live network data predict a missed train connection better than Deutsche Bahn's own prognosis?**
+**Will I miss my connection? A live system that answers this at five NRW rail hubs, and does it better than Deutsche Bahn's own prognosis.**
 
-At five NRW rail hubs (Köln Hbf, Düsseldorf Hbf, Duisburg Hbf, Essen Hbf, Aachen Hbf), the project predicts for every plausible transfer whether it will fail, 60, 30 and 10 minutes before the arriving train is due, from data collected live from the DB Timetables API. The benchmark is DB's own prognosis turned into a probability (B3), so the model only counts as useful if it adds information DB does not already use.
+For every plausible transfer at Köln, Düsseldorf, Duisburg, Essen and Aachen Hbf, the system estimates the probability that it fails, 60, 30 and 10 minutes before the arriving train is due. It collects its own data around the clock, serves predictions every minute and checks itself against reality every morning.
 
-**Status: locked test done (15 December 2026); robustness after the timetable change pre-registered, runs from 18 January 2027.** The system runs end to end in production: data collection, a live prediction API and daily monitoring. The model was selected on validation data in November and evaluated once on a locked test period, with the protocol and the expected result committed before the test.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/test_gain_dark.svg">
+  <img alt="Column chart: on each of the 20 test days the model's prediction error is lower than that of DB's prognosis, by 2.5% to 7.9%, 5.7% over all days" src="docs/img/test_gain_light.svg">
+</picture>
 
-## The problem in numbers
+- **5.7% lower prediction error** (log loss) than DB's own prognosis on a locked 20-day test, evaluated once (95% interval 5.1% to 6.3%).
+- **Confirmed in production:** 5.2% on the 2.2 million predictions the live service made on the same days.
+- **Built end to end:** data collector (running since September 2026), features, models, API and daily monitoring.
 
-From the first collected day (2026-09-24; re-estimated on the full training period later):
+## The problem
 
-- About **36,000 transfer candidates per day** across the five hubs, derived from the timetable with seven journey-planner rules ([DESIGN.md](DESIGN.md) section 1).
-- **22% of them fail**: 16.6% because of delays, 5.5% because a train is cancelled.
-- DB's prognosis is strong but incomplete. When DB's numbers imply a missed connection 30 minutes ahead, it is right 84% of the time, but it flags only **57% of the connections that actually fail** (39% at 60 minutes).
-- A first exploration locates the missing information in the **network state** (delays of other trains on the same line and at the hub), not in the train's own delay trend.
+About 38,000 transfers a day are possible at these five hubs, and **one in four fails**. Travellers see a prognosis for each train, but no risk for the connection.
 
-## Result
+DB's prognosis is a strong opponent: when its numbers say 30 minutes ahead that a connection will be missed, they are right 84% of the time. But they flag only 55% of the connections that really fail.
 
-On the locked test period (23 November to 12 December 2026, 20 days, 2.3 million predictions), evaluated once with the model and decision thresholds fixed on validation:
+So the benchmark here is not a naive model but DB's prognosis itself, turned into a probability with the same model class. Beating it means finding **information DB leaves unused**, not using a better algorithm.
 
-| 30 minutes before arrival | Offline (final model) | Live service (deployed model) |
+## The result
+
+| 30 minutes before arrival | Offline test | Live service |
 |---|---|---|
-| Log loss against B3, DB's prognosis as a probability | **+5.7%** (95% interval +5.1% to +6.3%) | **+5.2%** (+4.5% to +5.8%) |
-| Days better than B3 | 20 of 20 | 20 of 20 |
-| AUC against B3 | +0.022 (0.888 against 0.866) | +0.020 |
-| Failing connections flagged at DB's precision (about 84%) | 57.6% against DB's 55.2% | 57.5% against 55.3% |
+| Lower prediction error than DB's prognosis | **5.7%** | **5.2%** |
+| Days on which the model was better | 20 of 20 | 20 of 20 |
+| Failing connections flagged, model against DB's rule, both right about 84% of the time | 57.6% against 55.2% | 57.5% against 55.3% |
 
-The gain is about the same at 60 and 10 minutes and positive at every hub (+4.6% to +8.3%) and for every train type. It came out above the range expected before the run (+3% to +5% offline, +3% to +4.5% live), as recorded in [DESIGN.md](DESIGN.md) section 6. At DB's own precision the model flags only slightly more failing connections than DB's rule: its advantage lies in better probabilities rather than in many more alarms.
+- **Probabilities you can trust:** where the model says less than 10%, 5% of the connections fail; where it says more than 90%, 97% fail.
+- **A broad gain:** the same 60 and 10 minutes ahead, and positive at every hub and for every train type.
+- **A clear limit:** as a plain yes-or-no alarm, the model catches only 2.4 percentage points more failures than DB's rule. Its strength is the graded risk.
 
-## Status
+The extra information is the state of the network: how late other trains at the hub, on the same line and at 12 stations upstream are running. Full reports: [offline test](reports/test.md), [live service](reports/test_live.md).
 
-| Stage | Status |
-|---|---|
-| Feasibility study on the public historical data ([FEASIBILITY.md](FEASIBILITY.md)) | done: labels unusable, own collector needed |
-| Data collector (Oracle Cloud, systemd, daily off-site backup) | running since 2026-09-24 |
-| Design: prediction unit, label, baselines, metrics, time-based splits ([DESIGN.md](DESIGN.md)) | decided, pre-registered |
-| Dataset builder, point-in-time features with leakage tests, training and evaluation pipeline | done |
-| Live prediction API (FastAPI, Docker, CI) | running; since 11 November the validated model (gbm, fit on the training days) |
-| Daily live monitoring and dashboard (outcomes, drift, training/serving skew) | running |
-| Feature selection (e06), rule committed before the data existed | done: DB prognosis, hub state, freshness, context; trend and messages dropped |
-| Upstream feeder stations as features (e07), same pre-registered rule | done: kept (+0.7% log loss at 30 min), against the expectation written before the run |
-| Tuning (e08): training window and learner settings, rule committed before the run | done: nothing changed; shorter training windows were worse, against the expectation written before the run |
-| Choices on validation (9 to 22 November): calibration, cutoff mode, lr or gbm, decision threshold | done: gbm unchanged, +4.4% log loss vs DB's calibrated prognosis (B3) at 30 min on 14 of 14 days; thresholds fixed for the test ([report](reports/validation.md)) |
-| Locked test (23 November to 12 December), evaluated once: offline, and the live service over the same days | done: gbm +5.7% log loss vs B3 at 30 min (interval +5.1% to +6.3%), better on 20 of 20 days; live service +5.2% ([offline](reports/test.md), [live](reports/test_live.md), DESIGN.md section 6) |
-| Robustness after the timetable change of 13 December | protocol and expected result committed before its days are evaluated (DESIGN.md section 6): 13 December to 16 January, frozen model against B3, value of weekly retraining, live service |
+## Does it survive a new timetable?
+
+<!-- ROBUSTNESS RESULT: replace the last sentence after the run of January 2027 (reports/robustness.md, reports/robustness_live.md) -->
+
+On 13 December 2026 the timetable changed, with 35% more connections per day at the five hubs. Does a model trained on the old one keep its advantage, and would weekly retraining pay off? The rules and the expected result were committed in advance ([DESIGN.md](DESIGN.md), section 6). **Result: pending, evaluated once after 16 January 2027.**
 
 ## How it works
 
@@ -74,21 +70,62 @@ flowchart LR
     COLLECT -- "live data, outcomes" --> ONLINE
 ```
 
-What keeps the comparison honest:
+<!-- DASHBOARD: add a screenshot here after 18 January 2027; until then the dashboard shows results of the robustness period that nobody has looked at -->
 
-- **Pre-registration.** Design decisions, expected results and the feature-selection rule are written into [DESIGN.md](DESIGN.md) and committed before the data that tests them exists; later changes go into its change log with a reason.
-- **No look-ahead.** Every feature uses only what the collector had seen at the prediction moment. Tests replace all data after a point in time and check that no earlier feature changes, and were checked against deliberately injected leaks.
-- **A strong benchmark.** B3 uses DB's prognosis with the same model class and settings as the model, so a gain measures new information, not a better algorithm.
-- **A locked test.** The test period cannot be read without an explicit flag, and every evaluation of it is logged in git.
-- **Training equals serving.** The live API computes features with the training code; a test and a daily check on production traffic compare the two value by value.
+- **Own data**, collected every minute from DB's Timetables API, because about 35 to 40% of the delays in the public dataset were prognoses, not observed times.
+- **Gradient boosting** on 22 inputs. Training and the live service share the same feature code, and a daily check compares their values.
+- **FastAPI in Docker** scores all upcoming connections every minute. Every morning, the previous day's predictions are compared with what really happened.
 
-## Why a custom collector
+## Honest by design
 
-A feasibility study on the public historical dataset showed that about 35 to 40% of its delay labels are prognoses recorded before the train arrived, not observed times, and that DB's prognosis cannot be reconstructed at fixed lead times because stations were polled only about five times per day. Details: [FEASIBILITY.md](FEASIBILITY.md).
+The rules, and for most runs the expected result, were committed to git beforehand, and the test period is locked in the code. Several expectations were wrong, and stayed in the record:
 
-The project therefore collects its own data from the DB Timetables API: recent changes every minute at the five hubs (every two minutes at 12 upstream stations), the full change state every 30 minutes, and hourly timetable slices, within the free plan's limit of 60 requests per minute. Operations: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+| Question | Expected | Found |
+|---|---|---|
+| Do 12 upstream stations help? | little or nothing | 0.7% lower error |
+| Does training on recent weeks only help? | in the latest weeks | no, it was worse |
+| How much better than DB on the locked test? | 3% to 5% | 5.7% |
 
-## Repository structure
+## What production taught
+
+- **Two stations, one id.** In November, DB's feed gave some night trains the same id at two stations, and the live service failed for about 25 hours. After the fix, 18 earlier days were rebuilt to show that it changed nothing else: only 363 feature rows on one day differed.
+- **Cancelled trains that came back to life.** Four cancelled trains vanished from DB's list of changes, and the service treated them as running. The daily check of live against training features caught it, and a test now reproduces the case.
+
+## Limits
+
+Passenger numbers are not available, so every connection counts the same. The system covers five hubs and knows neither the walking distance between platforms nor the next alternative.
+
+## More
+
+[Design and all decisions](DESIGN.md) · [Dataset](docs/DATASET.md) · [Features](docs/FEATURES.md) · [Training](docs/TRAINING.md) · [Serving](docs/SERVING.md) · [Monitoring](docs/MONITORING.md) · [Operations](docs/OPERATIONS.md) · [Explorations](exploration/README.md) · [Feasibility](FEASIBILITY.md)
+
+<details>
+<summary>Run it yourself</summary>
+
+Requires Python 3.11 or newer and a free DB API Marketplace application subscribed to the Timetables API.
+
+```
+python -m venv .venv
+.venv\Scripts\activate          (Linux: source .venv/bin/activate)
+pip install -e ".[dev]"
+copy .env.example .env          (Linux: cp .env.example .env), then add your keys
+pytest
+```
+
+| Step | Command |
+|---|---|
+| Collect data | `python -m nrw_connection_risk.collector.main` |
+| Build the training table | `python -m nrw_connection_risk.dataset.build --from 2026-09-24 --to 2026-09-30` |
+| Build the features | `python -m nrw_connection_risk.features.build --from 2026-09-24 --to 2026-09-30` |
+| Compare baselines and models | `python -m nrw_connection_risk.training.evaluate --mode cv` |
+| Fit a model for the service | `python -m nrw_connection_risk.training.fit_bundle --model gbm` |
+| Start the API | `uvicorn nrw_connection_risk.serving.api:create_app_from_env --factory --port 8000` |
+| Evaluate yesterday's live predictions | `python -m nrw_connection_risk.monitoring.daily` |
+
+</details>
+
+<details>
+<summary>Repository structure</summary>
 
 ```
 config/collector.toml            stations, polling intervals, storage settings
@@ -108,7 +145,7 @@ src/nrw_connection_risk/
     serving/                     live scoring every minute and the FastAPI service
     monitoring/                  daily live evaluation against observed outcomes, drift (PSI), skew check, dashboard
 tests/                           unit and integration tests (pytest)
-tools/                           API smoke test, collection status, raw-to-parsed rebuild, feeder selection, live scoring benchmark
+tools/                           API smoke test, collection status, raw-to-parsed rebuild, feeder selection, live scoring benchmark, README chart
 deploy/                          systemd units for the collector, the daily backup and the daily monitoring
 Dockerfile, compose.yml          container for the API
 .github/workflows/ci.yml         tests on Python 3.11 and 3.14, image build and smoke test
@@ -117,76 +154,8 @@ exploration/                     explorations e01 to e09 and their reports (over
 section0/                        feasibility scripts on the historical dataset
 ```
 
-## Setup
-
-Requires Python 3.11 or newer and a free DB API Marketplace application subscribed to the Timetables API.
-
-```
-python -m venv .venv
-.venv\Scripts\activate          (Linux: source .venv/bin/activate)
-pip install -e ".[dev]"
-copy .env.example .env          (Linux: cp .env.example .env), then add your keys
-pytest
-```
-
-## Running the collector
-
-```
-python -m nrw_connection_risk.collector.main                  run until stopped
-python -m nrw_connection_risk.collector.main --duration-min 15
-python tools/collector_status.py                              summary of collected data
-```
-
-Data is written to `data/collector/`: raw API responses as gzip JSON lines (`raw/`), parsed observations as Parquet (`parsed/`), a heartbeat file and logs.
-
-## Building the training dataset
-
-```
-python tools/rebuild_parsed.py --raw data/restore/raw --out data/restore --replace
-python -m nrw_connection_risk.dataset.build --parsed data/restore/parsed --from 2026-09-24 --to 2026-09-30
-```
-
-One Parquet table per service day: every transfer candidate at the five hubs, DB's prognosis as known 60, 30 and 10 minutes before arrival, and the observed outcome. Details: [docs/DATASET.md](docs/DATASET.md).
-
-## Building the features
-
-```
-python -m nrw_connection_risk.features.build --from 2026-09-24 --to 2026-09-30
-```
-
-Seven feature groups (DB prognosis, hub state, freshness, context, trend, messages, feeder corridor) for every eligible row. The functions are pure and will also serve live predictions; tests rewrite all data after a point in time and check that no earlier feature changes. Details: [docs/FEATURES.md](docs/FEATURES.md).
-
-## Training and evaluation
-
-```
-python -m nrw_connection_risk.training.evaluate --mode cv
-```
-
-Compares the timetable, a historical rate, DB's own rule and DB's prognosis turned into a probability (B3, the headline baseline, gradient boosting on DB's four numbers) against the models, with confidence intervals from resampling whole days. The test period is locked in code and every evaluation of it is logged. Details: [docs/TRAINING.md](docs/TRAINING.md).
-
-```
-python -m nrw_connection_risk.training.feature_selection
-```
-
-Decides the feature groups once, with the rule pre-registered in DESIGN.md section 3.
-
-## Live predictions
-
-```
-python -m nrw_connection_risk.training.fit_bundle --model gbm
-uvicorn nrw_connection_risk.serving.api:create_app_from_env --factory --port 8000
-```
-
-Every minute, all upcoming connections at the five hubs get a failure probability from the model and from the DB baseline (B3), computed with the same feature code as training; a test checks that live and offline features are identical. Predictions at the 60, 30 and 10-minute marks are logged for monitoring. Runs in Docker next to the collector. Details: [docs/SERVING.md](docs/SERVING.md).
-
-## Monitoring
-
-```
-python -m nrw_connection_risk.monitoring.daily
-```
-
-Every morning the server labels the previous day's logged predictions with the dataset builder (the same labels as training) and scores the model, B3 and the DB rule on live traffic. It also compares every input with the training data (population stability index), recomputes each logged prediction's features offline to check that live and training features are identical, and reports coverage and data age. A dashboard in the API shows it all. Details: [docs/MONITORING.md](docs/MONITORING.md).
+</details>
 
 ## Data source
 
-Deutsche Bahn Timetables API via the DB API Marketplace. The historical analysis in `section0/` uses [piebro/deutsche-bahn-data](https://huggingface.co/datasets/piebro/deutsche-bahn-data) (CC BY 4.0).
+Deutsche Bahn Timetables API via the DB API Marketplace. The feasibility study in `section0/` uses [piebro/deutsche-bahn-data](https://huggingface.co/datasets/piebro/deutsche-bahn-data) (CC BY 4.0).

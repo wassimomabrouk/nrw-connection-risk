@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" role="img" aria-label="Column chart: on each of the 20 test days the model's log loss is lower than that of DB's prognosis, by 2.5% to 7.9%, 5.7% over all days" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="860" height="360" fill="#ffffff"/>
+<text x="48" y="28" font-size="18" font-weight="600" fill="#191919">Better than DB's own prognosis on all 20 test days</text>
+<text x="48" y="50" font-size="13" fill="#666666">Reduction of the prediction error (log loss) per day, 30 minutes before arrival</text>
+<line x1="48" x2="760" y1="314.0" y2="314.0" stroke="#666666"/>
+<text x="40" y="318.0" font-size="12" text-anchor="end" fill="#666666">0%</text>
+<line x1="48" x2="760" y1="256.5" y2="256.5" stroke="#e4e4e4"/>
+<text x="40" y="260.5" font-size="12" text-anchor="end" fill="#666666">2%</text>
+<line x1="48" x2="760" y1="199.0" y2="199.0" stroke="#e4e4e4"/>
+<text x="40" y="203.0" font-size="12" text-anchor="end" fill="#666666">4%</text>
+<line x1="48" x2="760" y1="141.5" y2="141.5" stroke="#e4e4e4"/>
+<text x="40" y="145.5" font-size="12" text-anchor="end" fill="#666666">6%</text>
+<line x1="48" x2="760" y1="84.0" y2="84.0" stroke="#e4e4e4"/>
+<text x="40" y="88.0" font-size="12" text-anchor="end" fill="#666666">8%</text>
+<path d="M53.8 314.0V114.4q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<text x="65.8" y="334" font-size="12" text-anchor="middle" fill="#666666">23 Nov</text>
+<path d="M89.4 314.0V210.6q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M125.0 314.0V188.8q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M160.6 314.0V160.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M196.2 314.0V96.2q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M231.8 314.0V205.2q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M267.4 314.0V100.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M303.0 314.0V121.6q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M338.6 314.0V99.3q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<text x="350.6" y="334" font-size="12" text-anchor="middle" fill="#666666">1 Dec</text>
+<path d="M374.2 314.0V189.4q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M409.8 314.0V146.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M445.4 314.0V155.0q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M481.0 314.0V137.0q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M516.6 314.0V212.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M552.2 314.0V194.0q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<text x="564.2" y="334" font-size="12" text-anchor="middle" fill="#666666">7 Dec</text>
+<path d="M587.8 314.0V145.6q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M623.4 314.0V155.8q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M659.0 314.0V91.2q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<text x="671.0" y="80.2" font-size="12" text-anchor="middle" fill="#191919">7.9%</text>
+<path d="M694.6 314.0V155.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<path d="M730.2 314.0V245.7q0 -4 4 -4h16.0q4 0 4 4V314.0z" fill="#257de0"/>
+<text x="742.2" y="234.7" font-size="12" text-anchor="middle" fill="#191919">2.5%</text>
+<text x="742.2" y="334" font-size="12" text-anchor="middle" fill="#666666">12 Dec</text>
+<line x1="48" x2="760" y1="150.1" y2="150.1" stroke="#191919" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="768" y="148.1" font-size="13" font-weight="600" fill="#191919">All days</text>
+<text x="768" y="165.1" font-size="13" font-weight="600" fill="#191919">5.7%</text>
+</svg>
