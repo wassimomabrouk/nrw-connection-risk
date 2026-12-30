@@ -11,7 +11,7 @@ How the data collector runs in production, how it is monitored, and how to recov
 | Parsed layer | `data/collector/parsed/source=*/date=*/*.parquet` | One row per stop, event and observation. Derived; can be rebuilt from raw |
 | Heartbeat | `data/collector/heartbeat.json` | Last success per endpoint, success and failure counts |
 | Monitoring | healthchecks.io, two checks | `nrw-collector`: ping every 5 min while API calls succeed, alert after 15 min of silence. `nrw-backup`: ping after each successful daily backup, alert after 30 hours |
-| Backup (`nrw-backup.timer`) | Google Drive via rclone | Daily copy of the raw layer and the API's prediction log at about 03:30 UTC. `copy` semantics: deletions on the server never propagate. Model bundles are not backed up: they are refitted from the data |
+| Backup (`nrw-backup.timer`) | Google Drive via rclone | Daily copy of the raw layer and the API's prediction log at about 03:30 UTC, without the raw files of the hour still being written (the next backup copies them). `copy` semantics: deletions on the server never propagate. Model bundles are not backed up: they are refitted from the data |
 
 Unit files are versioned in [`deploy/`](../deploy). Secrets live only in `.env` on the server (mode 600) and in `~/.config/rclone/rclone.conf` (mode 600); neither is committed.
 

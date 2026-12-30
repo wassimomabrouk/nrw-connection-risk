@@ -8,7 +8,9 @@ Type=oneshot
 User=ubuntu
 EnvironmentFile=-/home/ubuntu/nrw-connection-risk/.env
 # copy, not sync: a backup must never propagate deletions from the server
-ExecStart=/usr/bin/rclone copy /home/ubuntu/nrw-connection-risk/data/collector/raw gdrive:nrw-connection-risk-backup/raw --config /home/ubuntu/.config/rclone/rclone.conf --transfers 2 --log-level INFO
+# without the files of the current UTC hour: the collector is still writing them, and a file that
+# changes during the upload fails its checksum; the next backup copies them
+ExecStart=/bin/sh -c '/usr/bin/rclone copy /home/ubuntu/nrw-connection-risk/data/collector/raw gdrive:nrw-connection-risk-backup/raw --config /home/ubuntu/.config/rclone/rclone.conf --transfers 2 --log-level INFO --exclude "/source=*/date=$$(date -u +%%F)/hour=$$(date -u +%%H).jsonl.gz"'
 # the live prediction log (monitoring input); it cannot be regenerated, unlike the parsed layer
 ExecStart=/bin/sh -c 'mkdir -p /home/ubuntu/nrw-connection-risk/data/serving/predictions && /usr/bin/rclone copy /home/ubuntu/nrw-connection-risk/data/serving/predictions gdrive:nrw-connection-risk-backup/predictions --config /home/ubuntu/.config/rclone/rclone.conf --transfers 2 --log-level INFO'
 # runs only if the copy succeeded; a missing ping triggers a healthchecks.io alert
